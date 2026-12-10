@@ -1,10 +1,10 @@
 {
  "v": 1,
- "updated_at": "2026-12-10T17:28:18.351Z",
- "snapshot_at": "2026-12-10T17:27:38.467Z",
+ "updated_at": "2026-12-10T17:57:49.974Z",
+ "snapshot_at": "2026-12-10T17:57:22.465Z",
  "dataAsOf": "2026-12-09",
  "memory": {"v":2,"rung":2,"since":"2026-10-28","pend":null,"pendSession":null,"lastMove":{"d":"2026-10-28","from":1,"to":2},"cx":null},
- "decision": {"regime":"moderate","regimeWord":"РИСК УМЕРЕННЫЙ","rung":2,"pct":100,"raw":2,"composite":5.54,"lead":-6.67,"coin":12.5,"tail":{"p":0.1391,"base":0.17},"override":false,"frozen":false},
+ "decision": {"regime":"moderate","regimeWord":"РИСК УМЕРЕННЫЙ","rung":2,"pct":100,"raw":2,"composite":2.2,"lead":-6.67,"coin":7.5,"tail":{"p":0.1554,"base":0.17},"override":false,"frozen":false},
  "transitions": [
   {"d":"2026-10-16","from":2,"to":1,"composite":-14},
   {"d":"2026-10-28","from":1,"to":2,"composite":10.6}
@@ -58,6 +58,6 @@
   {"d":"2026-12-04","c":12.7,"l":-3.3,"r":2,"g":"moderate","spx":7405.98,"qqq":654.41,"iwm":275.8,"rsp":219.78,"dia":507.56,"p":0.109,"x":"......."},
   {"d":"2026-12-07","c":6.4,"l":-6.7,"r":2,"g":"moderate","spx":7222.54,"qqq":644.16,"iwm":271.44,"rsp":217.78,"dia":504.42,"p":0.135,"x":"......."},
   {"d":"2026-12-08","c":11,"l":0,"r":2,"g":"moderate","spx":7257.08,"qqq":649.73,"iwm":270.49,"rsp":217.78,"dia":507.52,"p":0.116,"x":"......."},
-  {"d":"2026-12-09","c":5.5,"l":-6.7,"r":2,"g":"moderate","spx":7258.07,"qqq":653.69,"iwm":272.44,"rsp":218.26,"dia":507.6,"p":0.139,"x":"......."}
+  {"d":"2026-12-09","c":2.2,"l":-6.7,"r":2,"g":"moderate","spx":7258.07,"qqq":653.69,"iwm":272.44,"rsp":218.26,"dia":507.6,"p":0.155,"x":"......."}
  ]
 }
