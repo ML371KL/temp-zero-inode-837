@@ -166,6 +166,22 @@ async function yahooDailyCSV(ySym,days){                  /* дневная ис
   if(rows.length<10) throw new Error("битая форма ответа");
   return [rows[0],...rows.slice(1).slice(-days)].join("\n");
 }
+/* [[ts, close, adjclose]] из ответа chart — ряды ypx (корзины капекса и BDC, BIZD, SPY) и yix (индексные фонды).
+   v5.8.2: Yahoo изредка отдаёт свечу прошедшей сессии с пустым закрытием (15.12.2026 свеча 15.12 была пустой ещё
+   утром 16.12), а пустые свечи отбрасываются — и строки фондов в блоке «Индексы» стояли на сессию раньше строки S&P
+   под её датой. Пустая ПОСЛЕДНЯЯ свеча заполняется котировкой meta.regularMarketPrice, если время котировки — в тот
+   же биржевой день, что свеча, и не раньше её начала (после закрытия это закрытие сессии; днём — живая цена, как
+   у обычной последней свечи). Пустая свеча нового дня до открытия (котировка ещё вчерашняя) отбрасывается, как прежде. */
+function closesOf(r){
+  const ts=r.timestamp||[], q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{};
+  const adj=(r.indicators&&r.indicators.adjclose&&r.indicators.adjclose[0]&&r.indicators.adjclose[0].adjclose)||[];
+  const out=[];
+  for(let i=0;i<ts.length;i++){ const c=q.close&&q.close[i], a=adj[i]; if(c>0) out.push([ts[i],+c.toFixed(4),+(a>0?a:c).toFixed(4)]); }
+  const n=ts.length-1, m=r.meta||{}, px=+m.regularMarketPrice, t=+m.regularMarketTime, off=+m.gmtoffset||0;
+  const day=s=>Math.floor((s+off)/86400);
+  if(n>=0&&!(q.close&&q.close[n]>0)&&px>0&&t>=ts[n]&&day(t)===day(ts[n])) out.push([ts[n],+px.toFixed(4),+px.toFixed(4)]);
+  return out;
+}
 
 /* v5.6: сигнал «всплеск покупок инсайдеров» из панели 840 (SEC Form 4). Файл data/stats.json публикуется раз в сутки
    (~33 КБ, из них нужно поле breadth); в снимок кладётся только оно и в сжатом виде: asOf (последний ПОЛНЫЙ месяц),
@@ -416,13 +432,6 @@ async function main(){
      ставки помнит всё: просадка от пика, доля бумаг ниже 200-дневной, относительная доходность против
      S&P. BIZD здесь же — его дневное изменение по полной доходности не рисует ложный «обвал» в
      экс-дивидендные даты. Справочный слой: в балл не идёт. */
-  const closesOf=r=>{                                   /* [[ts, close, adjclose]] из ответа chart */
-    const ts=r.timestamp||[], q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{};
-    const adj=(r.indicators&&r.indicators.adjclose&&r.indicators.adjclose[0]&&r.indicators.adjclose[0].adjclose)||[];
-    const out=[];
-    for(let i=0;i<ts.length;i++){ const c=q.close&&q.close[i], a=adj[i]; if(c>0) out.push([ts[i],+c.toFixed(4),+(a>0?a:c).toFixed(4)]); }
-    return out;
-  };
   for(const s of [...CAPEX_TICKERS,...BDC_TICKERS,"BIZD","SPY"]){
     await sleep(300+Math.random()*500);
     await put("ypx:"+s,async()=>{

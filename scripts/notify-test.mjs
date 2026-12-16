@@ -1470,6 +1470,17 @@ test("дневник: первое появление закрытий фонд�
   assert.deepEqual([l3.diary[0].qqq, l3.diary[0].iwm, l3.diary[0].dia], [600, 241.07, 455.12], "известное закрытие не стирается прогоном, у которого его нет");
 });
 
+test("дневник: исправленное закрытие фонда переписывает строку сессии (v5.8.2)", () => {
+  // 15.12.2026: свеча Yahoo за сессию данных пришла пустой, и в строку ушло закрытие прошлой сессии; когда настоящее
+  // закрытие появилось, строку надо переписать, хотя балл и риск не сдвинулись.
+  const l1 = buildLedger(null, decisionOf({ rung: 2, dataAsOf: "2026-10-01" }), { spx: 7666.45, funds: FUNDS });
+  const same = buildLedger(l1, decisionOf({ rung: 2, dataAsOf: "2026-10-01" }), { spx: 7666.45, funds: FUNDS });
+  assert.equal(ledgerChanged(l1, same), false, "те же закрытия — не повод для коммита");
+  const fixed = buildLedger(l1, decisionOf({ rung: 2, dataAsOf: "2026-10-01" }), { spx: 7666.45, funds: { ...FUNDS, qqq: 606.5 } });
+  assert.equal(ledgerChanged(l1, fixed), true, "закрытие прошлой сессии под датой этой заменяется настоящим");
+  assert.deepEqual([fixed.diary[0].qqq, fixed.diary[0].iwm, fixed.diary[0].dia], [606.5, 241.07, 455.12]);
+});
+
 test("закрытия фондов: из страницы, иначе из снимка, на дату данных решения", () => {
   const ts = (d) => Date.parse(d + "T13:30:00Z") / 1000;
   const snap = { responses: {

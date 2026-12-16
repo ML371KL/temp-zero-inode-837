@@ -156,6 +156,53 @@ test("сборщик: фонды DIA, QQQ, IWM, RSP под ключами yix, �
   assert.doesNotMatch(collector, /"(\^GSPC|\^DJI|\^NDX|\^RUT|\^SPXEW)"/, "котировки самих индексов в публичный снимок не идут");
 });
 
+/* ---- v5.8.2: пустая последняя свеча Yahoo (closesOf исполняется из исходника сборщика) ---- */
+
+const closesOf = (() => {
+  const m = collector.match(/\nfunction closesOf\(r\)\{[\s\S]*?\n\}\n/);
+  if (!m) throw new Error("в сборщике нет function closesOf(r)");
+  return new Function(m[0] + "\nreturn closesOf;")();
+})();
+// 15.12.2026 по QQQ: свеча 15.12 (14:30 UTC — открытие сессии) без закрытия, котировка — закрытие 15.12 в 21:00:01 UTC
+const T14 = 1797258600, T15 = T14 + 86400, CLOSE15 = T15 + 23401, T16 = T15 + 86400;
+const chartOf = (closes, adj, meta, ts) => ({
+  timestamp: ts,
+  indicators: { quote: [{ close: closes }], adjclose: [{ adjclose: adj || closes }] },
+  meta: { gmtoffset: -18000, exchangeTimezoneName: "America/New_York", ...(meta || {}) },
+});
+
+test("сборщик: полные свечи — как прежде, adjclose при пустом — закрытие", () => {
+  assert.deepEqual(closesOf(chartOf([640.57, 631.8], [640.1, null], null, [T14 - 86400, T14])), [[T14 - 86400, 640.57, 640.1], [T14, 631.8, 631.8]]);
+  assert.deepEqual(closesOf({}), [], "пустой ответ — пустой ряд");
+});
+
+test("сборщик: пустая свеча прошедшей сессии заполняется котировкой той же сессии", () => {
+  const r = chartOf([640.57, 631.8, null], null, { regularMarketPrice: 626.53, regularMarketTime: CLOSE15 }, [T14 - 86400, T14, T15]);
+  assert.deepEqual(closesOf(r).at(-1), [T15, 626.53, 626.53], "15.12 — закрытие 15.12, а не 14.12");
+  assert.equal(closesOf(r).length, 3);
+});
+
+test("сборщик: пустая свеча нового дня до открытия и без котировки отбрасывается", () => {
+  const pre = chartOf([631.8, 626.53, null], null, { regularMarketPrice: 626.53, regularMarketTime: CLOSE15 }, [T14, T15, T16]);
+  assert.deepEqual(closesOf(pre).map((x) => x[0]), [T14, T15], "котировка вчерашняя — свеча 16.12 не создаётся");
+  const early = chartOf([631.8, 626.53, null], null, { regularMarketPrice: 627, regularMarketTime: T16 - 3600 }, [T14, T15, T16]);
+  assert.equal(closesOf(early).length, 2, "котировка того же дня, но до открытия свечи, её не заполняет");
+  const later = chartOf([640.57, 631.8, null], null, { regularMarketPrice: 630, regularMarketTime: T16 + 23401 }, [T14 - 86400, T14, T15]);
+  assert.equal(closesOf(later).length, 2, "котировка следующей сессии в пустую свечу 15.12 не кладётся");
+  const noMeta = chartOf([640.57, 631.8, null], null, { regularMarketPrice: undefined, regularMarketTime: undefined }, [T14 - 86400, T14, T15]);
+  assert.deepEqual(closesOf(noMeta).map((x) => x[0]), [T14 - 86400, T14]);
+  const zero = chartOf([640.57, 631.8, null], null, { regularMarketPrice: 0, regularMarketTime: CLOSE15 }, [T14 - 86400, T14, T15]);
+  assert.equal(closesOf(zero).length, 2, "нулевая котировка не годится");
+  const mid = chartOf([640.57, null, 626.53], null, { regularMarketPrice: 626.53, regularMarketTime: CLOSE15 }, [T14 - 86400, T14, T15]);
+  assert.deepEqual(closesOf(mid).map((x) => x[0]), [T14 - 86400, T15], "пустая свеча в середине ряда по-прежнему отбрасывается");
+});
+
+test("сборщик: ряды ypx и yix собираются одной функцией closesOf", () => {
+  assert.match(collector, /put\("ypx:"\+s,async\(\)=>\{\s*const out=closesOf\(await yahooChart\(s,"1y","1d"\)\);/);
+  assert.match(collector, /put\("yix:"\+s,async\(\)=>\{\s*const out=closesOf\(await yahooChart\(s,"2y","1d"\)\);/);
+  assert.equal((collector.match(/closesOf\s*=/g) || []).length, 0, "локальной копии closesOf в теле сборщика нет");
+});
+
 test("текущий снимок: ключи yix, если уже есть, проходят valid()", () => {
   let snap = null;
   try { snap = JSON.parse(readFileSync("docs/snapshot.json", "utf-8")); } catch { /* снимка в рабочей копии может не быть */ }

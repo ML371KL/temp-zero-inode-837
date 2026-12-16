@@ -986,7 +986,8 @@ function buildLedger(prev, dec, { snapshotAt = "", spx = null, funds = null, det
     // интрадей-котировок, и без порога ветка ledger получала бы коммит почти на каждый такт снимка.
     const material = !old || old.r !== row.r || old.g !== row.g || !finite(old.c) || Math.abs(old.c - row.c) >= 1
       || !finite(old.p) || !finite(row.p) || Math.abs(old.p - row.p) >= 0.01 || (old.spx == null && row.spx != null)
-      || Object.keys(DIARY_FUNDS).some((k) => !finite(old[k]) && finite(row[k]))
+      // v5.8.2: и когда закрытие фонда за сессию данных исправилось — пустая свеча Yahoo давала закрытие прошлой сессии
+      || Object.keys(DIARY_FUNDS).some((k) => finite(row[k]) && old[k] !== row[k])
       || ["x", "xc", "xb"].some((k) => (old[k] || "") !== (row[k] || "")) || old.o !== row.o || old.i !== row.i;
     if (material) {
       diary = diary.filter((x) => x.d !== row.d);
