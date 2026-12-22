@@ -41,37 +41,27 @@
 })();
 </script>
 <style>
-  /* ОБЛИК v6 «Горизонт» (22.12.2026). Цвет первого экрана — режим риска: синее небо — доля 100%, закат — 50%, красное — 0%.
-     Токены: каркас (--bg/--ink/--line), небо (--sky*), полюса вклада (--up тянет вверх, --down тянет вниз), зоны доли
-     (--z50/--z0). Цвета графиков живут только здесь: SVG берёт их через классы, тема меняется без перерисовки. */
+  /* Краски и шрифт — те же, что в index.html (облик v7). */
   @font-face{font-family:Onest;src:url(fonts/onest-cyrillic.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
   @font-face{font-family:Onest;src:url(fonts/onest-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-  :root{color-scheme:light;--g:max(20px,calc((100vw - 1240px)/2));
-    --bg:#ffffff;--bg2:#f3f6fc;--ink:#0d1838;--soft:#54607f;--line:#dde3f0;--hair:#eaeef7;
-    --sky1:#1542b6;--sky2:#1f59d2;--on:#ffffff;--on-soft:#e2ebff;--on-line:rgba(255,255,255,.26);--on-fill:rgba(255,255,255,.12);--on-dim:rgba(4,12,48,.2);
-    --z50:#ffb224;--z50-ink:#3a2300;--z0:#ef3b4f;--z0-ink:#ffffff;
-    --up:#1f5fe0;--up-ink:#1b54c8;--up-bg:#e2ebfd;--down:#ea4a2a;--down-ink:#bd3214;--down-bg:#fde7e1;--mid:#a8b1c7;--mid-bg:#e9edf5;--p1:#a6c3f8;--m1:#f8b3a1;
-    --warn:#9c5700;--focus:#1f5fe0;
+  :root{color-scheme:light;--g:max(24px,calc((100vw - 1120px)/2));
+    --bg:#ffffff;--bg2:#f4f5f6;--ink:#14171a;--soft:#626a73;--line:#e2e5e8;--hair:#edeff1;
+    --up:#0c8a66;--up-ink:#0a7455;--up-bg:#dcf1e9;--down:#d2452f;--down-ink:#b93620;--down-bg:#fbe3de;--mid:#a9b0b8;--mid-bg:#e9ecee;--p1:#9fd6c3;--m1:#f0b3a7;
+    --z50:#e39b1c;--z50-bg:#fbedcf;--z0:#d2452f;--z0-bg:#fbe3de;--warn:#955800;--on:#ffffff;--focus:#14171a;--st:var(--up-ink);
     --f:Onest,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
   html[data-theme="dark"]{color-scheme:dark;
-    --bg:#090e20;--bg2:#101733;--ink:#e9eefc;--soft:#9ba7ca;--line:#232c50;--hair:#1a2242;
-    --sky1:#0c1848;--sky2:#17348a;--on-soft:#c3d1f7;--on-line:rgba(255,255,255,.2);--on-fill:rgba(255,255,255,.08);--on-dim:rgba(0,0,0,.22);
-    --z50:#e79a14;--z50-ink:#241500;--z0:#d3344a;
-    --up:#6b9fff;--up-ink:#8db5ff;--up-bg:#172b5c;--down:#ff7354;--down-ink:#ff9079;--down-bg:#47201d;--mid:#5b6790;--mid-bg:#1c2548;--p1:#2c4f9c;--m1:#8c3d30;
-    --warn:#f2b04a;--focus:#8db5ff}
-  html[data-regime="elevated"]{--sky1:#983406;--sky2:#b24607;--on-soft:#fff0e2}
-  html[data-regime="elevated"][data-theme="dark"]{--sky1:#4b1b05;--sky2:#8a3806;--on-soft:#f8d7bd}
-  html[data-regime="crisis"]{--sky1:#860e29;--sky2:#ab1836;--on-soft:#ffe0e5}
-  html[data-regime="crisis"][data-theme="dark"]{--sky1:#3d0715;--sky2:#7d1128;--on-soft:#f6c9d1}
-  html[data-regime="nodata"]{--sky1:#424d68;--sky2:#55617f;--on-soft:#e6ebf7}
+    --bg:#111315;--bg2:#1a1d20;--ink:#eef0f1;--soft:#9ba3ab;--line:#2b3035;--hair:#212529;
+    --up:#2fa37e;--up-ink:#5fcaa6;--up-bg:#16352b;--down:#e2604a;--down-ink:#f28a77;--down-bg:#45211c;--mid:#5d656d;--mid-bg:#262b2f;--p1:#1f5a47;--m1:#7a3529;
+    --z50:#e3a33a;--z50-bg:#3b2d13;--z0:#e2604a;--z0-bg:#45211c;--warn:#e8b053;--on:#0b1310;--focus:#eef0f1}
+  html[data-regime="elevated"]{--st:var(--warn)}html[data-regime="crisis"]{--st:var(--down-ink)}html[data-regime="nodata"]{--st:var(--soft)}
 
   *{box-sizing:border-box;margin:0;padding:0;min-width:0}
   html{scroll-padding-top:60px;-webkit-text-size-adjust:100%}
-  body{font:400 14px/1.45 var(--f);color:var(--ink);background:var(--bg);overflow-x:clip}
+  body{font:400 15px/1.5 var(--f);color:var(--ink);background:var(--bg);overflow-x:clip}
   a{color:inherit}button,input,select{font:inherit;color:inherit}button{cursor:pointer}
   table{border-collapse:collapse;width:100%}b,strong{font-weight:600}small{font-size:inherit}
-  h2{font-size:28px;line-height:1.12;font-weight:650;letter-spacing:-.015em;text-wrap:balance}
-  h3{font-size:17px;line-height:1.2;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+  h2{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+  h3{font-size:16px;line-height:1.3;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
   h4{font-size:13px;font-weight:600;color:var(--soft)}
   :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
   [hidden]{display:none!important}
@@ -82,9 +72,9 @@
 
 
   .top{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);height:52px;display:flex;align-items:center;gap:16px;font-size:14px}
-  main{display:grid;grid-template-columns:250px minmax(0,72ch);gap:0 56px;padding-top:34px;padding-bottom:80px;align-items:start}
+  main{display:grid;grid-template-columns:240px minmax(0,72ch);gap:0 72px;padding-top:44px;padding-bottom:80px;align-items:start}
   nav{position:sticky;top:76px;max-height:calc(100vh - 100px);overflow:auto;font-size:13.5px;display:grid;gap:7px}nav a{text-decoration:none;color:var(--soft)}nav a:hover{color:var(--ink)}
-  h1{font-size:36px;line-height:1.1;font-weight:650;letter-spacing:-.02em;margin-bottom:8px}h2{font-size:20px;margin:34px 0 8px}section{scroll-margin-top:70px}
+  h1{font-size:36px;line-height:1.1;font-weight:600;letter-spacing:-.02em;margin-bottom:8px}h2{font-size:20px;margin:34px 0 8px}section{scroll-margin-top:70px}
   article p{font-size:16px;line-height:1.6}article p+p{margin-top:10px}.tbl-scroll{overflow-x:auto;margin:14px 0}
   td,th{text-align:left;padding:7px 14px 7px 0;border-top:1px solid var(--line);font-size:14px}th{font-size:12.5px;color:var(--soft);font-weight:500;border:0}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}code{font-size:.92em;overflow-wrap:anywhere}
   @media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding-top:22px}nav{position:static;max-height:none;border-bottom:1px solid var(--line);padding-bottom:18px}h1{font-size:30px}td{min-width:70px}}
@@ -95,7 +85,7 @@
 <main class="w"><nav aria-label="Содержание"><a href="#m0">Как читать страницу</a><a href="#m1">Что это</a><a href="#m2">Режимы риска и доля акций</a><a href="#m3">Правила исполнения доли</a><a href="#m4">Риск падения на 10%+ за 3 месяца</a><a href="#m5">Скоринг</a><a href="#m6">Вклад в пунктах</a><a href="#m7">До переключения</a><a href="#m8">Экономика сейчас</a><a href="#m9">Радар ИИ вне корзины</a><a href="#m10">Два измерения</a><a href="#m11">Автодетекторы и рубильник</a><a href="#m12">Новостные детекторы: только отступление</a><a href="#m13">Фазы (нелинейны) — диагноз, а не команда</a><a href="#m14">Что изменилось в v5.0 и почему (бэктест 2003–2026)</a><a href="#m15">Проверка на истории</a><a href="#m16">Паника при здоровой экономике</a><a href="#m17">Честные пределы</a><a href="#m18">Ритм использования</a><a href="#m19">Горизонты опережения</a><a href="#m20">Контекст (справочно, вне балла)</a><a href="#m21">Другие индексы (блок «Индексы», справочно, вне балла)</a><a href="#m22">Поправка владельца</a><a href="#m23">Всплеск покупок инсайдеров</a><a href="#m24">Дневник решений</a><a href="#m25">Смена цикла — как пересадить панель на новую ставку, не ломая двигатель</a><a href="#m26">Годовой ритуал обслуживания</a><a href="#m27">Данные и что за бортом</a><a href="#m28">Бэктест-стенд</a></nav>
 <article><h1>Как считаются балл, доля и риск</h1><p class="soft">Подробности для тех, кто хочет проверить. На каждый день хватает первого экрана.</p>
   <section id="m0"><h2>Как читать страницу</h2>
-    <p>Цвет первого экрана — режим риска: синий — низкий или умеренный (доля 100%), оранжевый — повышен (50%), красный — кризис (0%). Белая линия — общий балл, жёлтое поле под ней — где доля упадёт до 50%. Ниже — S&amp;P 500 на той же оси времени. Синий на странице всегда тянет балл вверх или означает «стало лучше», красный — наоборот. До 1.10.2026 история балла расчётная, дальше — из дневника. Стрелки экономики сравнивают показатель с его же прошлым: порог сдвига — 0,2–0,5 п.п., 10 тыс. рабочих мест, 5 тыс. заявок, 3 п.п. вероятности рецессии. Вывод об экономике решают шесть рядов роста и занятости: GDPNow, WEI, продажи, найм, первичные заявки, разрешения. «Слабеет» — хуже хотя бы на три ряда больше, чем лучше; «крепнет» — наоборот. Инфляция называется отдельно по базовому CPI, реальная ставка и вероятность рецессии — справка без голоса. «Рынок отыгрывает падение» — S&amp;P вырос за неделю на 2% и больше, но ещё ниже максимума года больше чем на 2%.</p>
+    <p>Страница читается сверху вниз как ход решения: что делать сегодня, почему такая доля, когда её менять, что изменилось, затем подробности. Шкала на первом экране — общий балл: зелёная часть — доля 100%, жёлтая — 50%, красная — 0%; яркая — та, что действует сейчас, чёрная черта — балл сегодня, кружок — неделю назад. Числа под шкалой — где доля сменится на самом деле, с запасом ±3 пункта. Зелёный на странице тянет балл вверх или означает «стало лучше», красный — наоборот. До 1.10.2026 история балла расчётная, дальше — из дневника. Стрелки экономики сравнивают показатель с его же прошлым: порог сдвига — 0,2–0,5 п.п., 10 тыс. рабочих мест, 5 тыс. заявок, 3 п.п. вероятности рецессии. Вывод об экономике решают шесть рядов роста и занятости: GDPNow, WEI, продажи, найм, первичные заявки, разрешения. «Слабеет» — хуже хотя бы на три ряда больше, чем лучше; «крепнет» — наоборот. Инфляция называется отдельно по базовому CPI, реальная ставка и вероятность рецессии — справка без голоса. «Рынок отыгрывает падение» — S&amp;P вырос за неделю на 2% и больше, но ещё ниже максимума года больше чем на 2%.</p>
   </section>
   <section id="m1"><h2>Что это</h2>
     <p>Панель — ежедневный монитор режима риска на рынке акций США, формализующий одну ставку рынка: «денежные потоки от ИИ придут по расписанию, а короткое долларовое фондирование останется дешёвым и бесперебойным». Пять блоков — водопровод ликвидности, кредит, рынок, макро-цикл, режим-детекторы — рассматриваются как производные этой ставки; задача панели — заметить, когда она начинает трещать. Панель отвечает на два вопроса: <b>какой сейчас уровень риска</b> (режим) и <b>какую часть вашей стратегической нормы акций разумно держать</b> (доля). Это позиционный барометр риска, а не прогноз доходности и не «дёшево/дорого».</p>
@@ -113,7 +103,7 @@
     <p>Каждый индикатор попадает в одну из зон с баллом −2…+2 (зонная шкала на карточке, активная зона закрашена, стрелка — где показатель сейчас; у HY/IG/VIX в строке динамики дан P₂ᵧ — перцентиль за два года). Родственные индикаторы объединены в «семьи» (уровень + импульс HY; тренд + импульс S&amp;P; количественные меры ликвидности; цена фондирования: SOFR−IORB, SRF, вола ставок): семья голосует в блоке один раз. Балл блока = среднее семейств × 50; общий балл = взвешенное по блокам (25/25/20/15/15) плюс поправки автодетекторов. Блок «Контекст» и карточки с пометкой «справочно» в балл не входят. При покрытии данных ниже 60% решение не ставится. «Общий балл по блокам» в карточке вердикта раскладывает балл на пункты блоков, семей и детекторов — те же единицы, что у самого балла.</p>
   </section>
   <section id="m6"><h2>Вклад в пунктах</h2>
-    <p>Пункты блока = балл блока × вес / сумма весов блоков с данными; пункты семей в сумме дают пункты блока; пункты блоков плюс поправки тревог = общий балл (до обрезки ±100). На первом экране полоса — вклад семьи сегодня, штрих — неделю назад.</p>
+    <p>Пункты блока = балл блока × вес / сумма весов блоков с данными; пункты семей в сумме дают пункты блока; пункты блоков плюс поправки тревог = общий балл (до обрезки ±100). В «Почему» — вклад пяти тем, под «Весь расклад балла» — вклад каждой семьи: полоса — сегодня, штрих — неделю назад.</p>
   </section>
   <section id="m7"><h2>До переключения</h2>
     <p>Таблица — ближайшие пороги карточек вверх и вниз: где показатель сейчас, где порог и на сколько сдвинется общий балл, если его перейти. Порядок — по сдвигу балла и близости вместе: сдвиг / (1 + расстояние в обычных месячных ходах показателя, медиана за 2010–2026). «Что увело бы долю на 50%» — сценарии, посчитанные движком панели от сегодняшних данных. Паника на рынке: S&amp;P к 200-дневной, его импульс, VIX и термструктура в худшей зоне; следующие строки добавляются к предыдущим. Рецессия считается отдельно: найм ниже нуля, правило Сам от 0,5, длящиеся заявки на 5% выше среднего, SLOOS выше 40, HY выше 450 с ростом больше 75 за месяц, IG 130–160. Показатель, который уже хуже, остаётся как есть.</p>
