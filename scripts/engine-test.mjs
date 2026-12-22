@@ -37,6 +37,10 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const URL = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+/* исполняется на странице: пересечения подписей #hero с линиями балла, S&P, сеткой и между собой */
+const HERO_CHECK = String.raw`()=>{ const svg=document.getElementById("hero"), T=[...svg.querySelectorAll("text")].map(t=>{const b=t.getBBox(); return {t:t.textContent,x:b.x,y:b.y+b.height*.18,X:b.x+b.width,Y:b.y+b.height*.84};}), bad=[], R=svg.getBoundingClientRect();
+  const segs=[]; for(const [q,n] of [[".h-line:not(.hh)","балл"],[".h-spx","S&P"],[".h-ax","сетка"],[".h-gap","запас"]]) for(const e of svg.querySelectorAll(q)){ if(e.tagName==="line"){segs.push([n,+e.getAttribute("x1"),+e.getAttribute("y1"),+e.getAttribute("x2"),+e.getAttribute("y2")]);continue;} let c=null; for(const m of e.getAttribute("d").matchAll(/([MLHV])\s*(-?[\d.]+)(?:[ ,]+(-?[\d.]+))?/g)){ const p=m[1]==="H"?[+m[2],c[1]]:m[1]==="V"?[c[0],+m[2]]:[+m[2],+m[3]]; if(m[1]!=="M") segs.push([n,...c,...p]); c=p; } }
+  for(const t of T){ if(t.x<-1||t.X>R.width+1) bad.push("за краем: "+t.t); for(const [n,a,b,c,d] of segs){ let k0=0,k1=1; const dx=c-a,dy=d-b; let ok=true; for(const [p,q] of [[-dx,a-t.x],[dx,t.X-a],[-dy,b-t.y],[dy,t.Y-b]]){ if(p===0){if(q<0) ok=false;} else {const r=q/p; if(p<0) k0=Math.max(k0,r); else k1=Math.min(k1,r);} } if(ok&&k0<k1){bad.push(t.t+" × "+n);break;} } for(const u of T) if(u!==t&&t.t<u.t&&t.x<u.X&&u.x<t.X&&t.y<u.Y&&u.y<t.Y) bad.push(t.t+" × "+u.t); } return [...new Set(bad)]; }`;
 let failures = 0;
 const test = async (name, fn) => {
   try { await fn(); console.log("ok  ", name); }
@@ -192,7 +196,7 @@ try {
   });
   await test("v5.9: риск падения не зависит от поправки паники; поправка входит в общий балл", async () => {
     const r = await page.evaluate(() => {
-      const keep = [state.vix, state.vixTerm], rec = () => ({ c: state.decision.composite, p: state.decision.tail && state.decision.tail.p, pts: state.panicPts, idx: document.querySelector("#idx_spx td:last-child").textContent, small: document.getElementById("vTailHist").textContent });
+      const keep = [state.vix, state.vixTerm], rec = () => ({ c: state.decision.composite, p: state.decision.tail && state.decision.tail.p, pts: state.panicPts, idx: document.querySelector("#idx_spx td:last-child").textContent, small: document.getElementById("vTailHist").textContent, note: !document.getElementById("vTailNote").hidden, size: ["vTail", "vTailHist"].map(id => getComputedStyle(document.getElementById(id)).fontSize) });
       state.vix = 18; state.vixTerm = 0.9; compute(); const calm = rec();
       state.vix = 36; state.vixTerm = 1.2; compute(); const panic = rec();
       [state.vix, state.vixTerm] = keep; compute(); return { calm, panic, slow: state.slowScore };
@@ -201,7 +205,8 @@ try {
     const want = Math.round(15 * Math.max(0, Math.min(1, (r.slow - 5) / 10)) + 1e-9);
     assert.equal(r.panic.pts, want); assert.ok(Math.abs(r.panic.c - r.calm.c - want) < 0.011, JSON.stringify(r));
     assert.equal(r.panic.p, r.calm.p, "риск на плитке"); assert.equal(r.panic.idx, r.calm.idx, "риск в «Индексах»");
-    assert.match(r.calm.small, /^по истории при таком балле — \d+%$/); if (want) assert.match(r.panic.small, /без поправки паники/);
+assert.match(r.calm.small, /^\d+%$/); assert.equal(r.calm.note, false); assert.equal(r.calm.size[0], r.calm.size[1], "риск по модели и по истории — одним кеглем");
+    assert.equal(r.panic.small, r.calm.small, "частота по истории — по баллу без поправки паники"); assert.equal(r.panic.note, want > 0, "пометка «без поправки паники»");
   });
   await test("v5.4: новостные детекторы считают только отступления; заморозку дают только сработавшие", async () => {
     const r = await page.evaluate(() => {
@@ -405,6 +410,16 @@ try {
     const LF = JSON.parse(readFileSync("scripts/fixtures/spx-ledger-2026-12-22.json", "utf-8")).ledger.diary;
     const off = await page.evaluate(rows => rows.filter(x => state.hist.cards[x.d]).map(x => { const p = ptsAt(x); let s = p.det; for (const k in p) if (k.includes("|")) s += p[k]; return [x.d, +(Math.max(-100, Math.min(100, s)) - x.c).toFixed(2)]; }), LF);
     assert.ok(off.length > 40, "сессий сверено: " + off.length); assert.deepEqual(off.filter(x => Math.abs(x[1]) > 0.1), [], "баллы карточек не сходятся с дневником");
+    /* вывод об экономике звучит одинаково на первом экране, в фразе дня и в разделе */
+    const ec = await page.evaluate(() => ({ v: econVerdict(), now: document.querySelector("#colNow h3").textContent, lead: document.getElementById("lead").textContent, head: document.querySelector("#card_econ h2").textContent }));
+    if (ec.v) { assert.equal(ec.now, ec.v.full); assert.ok(ec.lead.startsWith(ec.v.full + "."), ec.lead); assert.equal(ec.head, ec.v.full); }
+    /* подписи главного графика не задевают линии и друг друга: дневник из фикстуры, доли 100 и 50%, три периода */
+    const over = await page.evaluate(async (rows, src) => { const check = new Function("return (" + src + ")()"), keep = [state.ledger, state.decision], bad = [];
+      for (const rung of [2, 1]) { state.ledger = { diary: rows.map((x, i) => rung === 1 && i >= rows.length - 3 ? { ...x, c: [-8, -16, -19][i - rows.length + 3], r: 1 } : x) };
+        state.decision = { ...keep[1], dataAsOf: rows.at(-1).d, composite: rung === 1 ? -16.2 : rows.at(-1).c, rung, noData: false, override: false, triggers: rung === 1 ? { down: { composite: -33 }, up: { composite: -7 } } : { down: { composite: -13 }, up: null } };
+        for (const m of ["y3", "all", "q"]) { document.querySelector(`#heroSeg [data-r=${m}]`).click(); for (const x of check()) bad.push(rung + " " + m + ": " + x); } }
+      [state.ledger, state.decision] = keep; compute(); return bad; }, LF, HERO_CHECK);
+    assert.deepEqual(over, [], "наложения на главном графике");
     /* цвет экрана — за режимом */
     const c = await page.evaluate(() => { const el = document.querySelector(".sky"), at = g => { document.documentElement.dataset.regime = g; return getComputedStyle(el).backgroundImage; }, a = ["moderate", "elevated", "crisis"].map(at); compute(); return a; });
     assert.equal(new Set(c).size, 3, "небо одного цвета в разных режимах");

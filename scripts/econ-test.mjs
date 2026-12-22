@@ -67,6 +67,29 @@ test("дыра в ряду и короткий ряд дают «—», а не 
   assert.equal(row({ RRSFS: cut("RRSFS", "2026-08") }, "RRSFS").val, "—");
   assert.equal(row({ ICSA: src().ICSA.slice(-20) }, "ICSA").was, "—");
 });
+test("v6.0: вывод об экономике решают рост и занятость, цены и ставка — нет; инфляция называется отдельно", () => {
+  const { econVerdictOf, econDir, ECON_VOTE } = new Function(core("ECON-VERDICT") + "\nreturn {econVerdictOf,econDir,ECON_VOTE};")();
+  assert.deepEqual(ECON_VOTE, ["GDPNOW", "WEI", "RRSFS", "PAYEMS", "ICSA", "PERMIT"]);
+  const r = run(), v = econVerdictOf(r.rows, r.value), PRICE = ["CPIAUCSL", "CPILFESL", "PCEPILFE", "DFII10", "RECPROB"];
+  assert.deepEqual([v.w, v.b, v.n, v.q, v.full], [5, 1, 6, -1, "Экономика слабеет, инфляция ускоряется"], "22.12.2026");
+  const set = (keys, val, was) => r.rows.map((x) => (keys.includes(x.k) ? { ...x, val, was } : x));
+  /* цены, ставка и рецессия в любую сторону — вывод тот же */
+  for (const [val, was] of [["1,0%", "9,0%"], ["9,0%", "1,0%"], ["2,0%", "2,0%"]]) assert.deepEqual([econVerdictOf(set(PRICE, val, was), r.value).q, econVerdictOf(set(PRICE, val, was), r.value).w], [-1, 5]);
+  /* рост и занятость стоят, все цены хуже — «без явного сдвига», а не «слабеет» */
+  const flat = set(ECON_VOTE, "5,0", "5,0").map((x) => (PRICE.includes(x.k) ? { ...x, val: "9,0%", was: "1,0%" } : x));
+  assert.ok(flat.filter((x) => PRICE.includes(x.k)).every((x) => econDir(x).q < 0)); assert.equal(econVerdictOf(flat, "Инфляция ускоряется").full, "Экономика без явного сдвига, инфляция ускоряется");
+  /* рост и занятость лучше (заявки — вниз) — «крепнет» при тех же ценах */
+  const up = set(ECON_VOTE.filter((k) => k !== "ICSA"), "50,0", "1,0").map((x) => (x.k === "ICSA" ? { ...x, val: "100 тыс.", was: "200 тыс." } : x));
+  assert.deepEqual([econVerdictOf(up, "").q, econVerdictOf(up, "").b, econVerdictOf(up, "").full], [1, 6, "Экономика крепнет"], "нет строки вывода — инфляция не называется");
+  /* перевес нужен в три ряда */
+  const bal = ECON_VOTE.map((k, i) => ({ k, val: i < 4 ? "1,0" : "50,0", was: i < 4 ? "50,0" : "1,0" })).map((x) => (x.k === "ICSA" ? { ...x, val: "200", was: "100" } : x));
+  assert.deepEqual([econVerdictOf(bal, "").w, econVerdictOf(bal, "").b, econVerdictOf(bal, "").q], [5, 1, -1]); bal[0] = { ...bal[0], val: "50,0", was: "1,0" };
+  assert.deepEqual([econVerdictOf(bal, "").w, econVerdictOf(bal, "").b, econVerdictOf(bal, "").q], [4, 2, 0], "4 против 2 — сдвига нет");
+  /* пропавшие ряды: из шести нужны четыре */
+  const miss = (n) => r.rows.map((x) => (ECON_VOTE.slice(0, n).includes(x.k) ? { k: x.k, name: x.name, miss: true } : x));
+  assert.equal(econVerdictOf(miss(2), r.value).n, 4); assert.equal(econVerdictOf(miss(3), r.value), null); assert.equal(econVerdictOf(null, ""), null);
+  for (const w of ["замедляется", "ровная"]) assert.equal(econVerdictOf(r.rows, "Рост слабый · инфляция " + w + " · найм слабый").inf, w);
+});
 test("устаревшая строка помечена", () => assert.ok(econOf(src(), FIX.prob, hire, NOW + 40 * 864e5).rows.find((r) => r.k === "WEI").stale));
 
 test("ряды: одна глубина в сборщике и на странице, диапазоны пропускают настоящие значения, ужаты", () => {
