@@ -19,14 +19,14 @@ const collector = readFileSync("scripts/fetch-snapshot.mjs", "utf-8").replace(/\
 const core = (() => {
   const m = page.match(/\/\* ⟦INDICES-CORE⟧ \*\/\n([\s\S]*?)\n\/\* ⟦\/INDICES-CORE⟧ \*\//);
   if (!m) throw new Error("в docs/index.html нет блока ⟦INDICES-CORE⟧");
-  return new Function(m[1] + "\nreturn {IDX,tailOf,trendOf,narrowOf};")();
+  return new Function(m[1] + "\nreturn {IDX,tailOf,tailBand,trendOf,narrowOf};")();
 })();
 const valid = (() => {
   const m = collector.match(/\nfunction valid\(key,j\)\{[\s\S]*?\n\}\n/);
   if (!m) throw new Error("в сборщике нет function valid(key,j)");
   return new Function(m[0] + "\nreturn valid;")();
 })();
-const { IDX, tailOf, trendOf, narrowOf } = core;
+const { IDX, tailOf, tailBand, trendOf, narrowOf } = core;
 const byK = Object.fromEntries(IDX.map((x) => [x.k, x]));
 
 /* ---- риск падения на 10%+ за 3 мес. ---- */
@@ -70,17 +70,28 @@ test("риск монотонно падает с баллом и лежит в 
 });
 
 test("карточка риска вердикта считается той же формулой, что строка S&P", () => {
-  assert.match(page, /const tailP= noData\?null: tailOf\(IDX\[0\],score\)/);
+  assert.match(page, /const tailP= noData\?null: tailOf\(IDX\[0\],riskScore\)/);
   assert.equal(IDX[0].k, "spx");
   // прежняя запись формулы страницы — бит в бит та же арифметика
   for (let s = -100; s <= 100; s += 0.5) assert.equal(tailOf(IDX[0], s), 1 / (1 + Math.exp(1.6074 + 0.03888 * s)));
   assert.match(page, /TAIL_BASE=0\.17/);
 });
 
+test("v5.9: риск считается без поправки паники — и плитка, и строки индексов", () => {
+  assert.match(page, /const riskScore=Math\.max\(-100,Math\.min\(100,\(totalW\?acc\/totalW:0\)\+state\.detPts-\(state\.panicPts\|\|0\)\)\);/);
+  assert.match(page, /state\.panicPts=S\.score==null\?0:P\.pts;/);
+});
+
+test("v5.9: частота падений в полосе балла — 49 / 34 / 16 / 14 / 16 / 5 / 4%, граница — в верхнюю полосу", () => {
+  const f = (s) => tailBand(s).slice(1);
+  assert.deepEqual([-100, -30.01, -20, -5, 5, 19.01, 25, 60].map((s) => f(s)[0]), [49, 49, 34, 16, 14, 16, 5, 4]);
+  assert.deepEqual([-30, -10, 0, 10, 20, 30].map((s) => f(s)[1]), ["−30…−10", "−10…0", "0…10", "10…20", "20…30", "от 30"]);
+});
+
 test("блок «Индексы» справочный: ctx, вне ИИ-разбора, сбой справки не задевает решение", () => {
   assert.match(page, /indices:\{title:"Индексы[^"]*",w:0,ctx:true,ref:true,/);
   assert.match(page, /if\(!BLOCKS\[bid\]\.ref\) blockScores\[/);
-  assert.match(page, /try\{ paintIndices\(score,noData\); \}catch\(e\)\{/);
+  assert.match(page, /try\{ paintIndices\(riskScore,noData\); \}catch\(e\)\{/);
   assert.doesNotMatch(page, /addInd\(\{id:"indices"/, "таблица — не карточка IND");
 });
 

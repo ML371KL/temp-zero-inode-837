@@ -414,7 +414,7 @@
         <div class="vn" title="Общий балл −100…+100 по всем блокам. Доля снижается до 50% ниже −10 и до 0% ниже −30"><b id="vScore">—</b><span>общий балл</span></div>
         <div class="vn" title="Опережающие показатели — куда клонится обстановка"><b id="vLead">—</b><span>куда клонится</span></div>
         <div class="vn" title="Подтверждающие показатели — условия сейчас"><b id="vCoin">—</b><span>условия сейчас</span></div>
-        <div class="vn" title="Вероятность, что S&amp;P 500 в ближайшие 3 месяца закроется на 10% и более ниже сегодняшнего уровня — по истории 2000–2026"><b id="vTail">—</b><span>риск падения на 10%+ за 3 мес.</span><small>в среднем 17%</small></div>
+        <div class="vn" title="Вероятность, что S&amp;P 500 в ближайшие 3 месяца закроется на 10% и более ниже сегодняшнего уровня: модель по баллу, 2000–2026, в среднем 17%. Ниже — как часто такое падение случалось на деле при балле в той же полосе. Поправка паники в расчёт риска не входит"><b id="vTail">—</b><span>риск падения на 10%+ за 3 мес.</span><small id="vTailHist">в среднем 17%</small></div>
         <div class="vn hid"><b id="vCover">—</b></div><div class="vn hid"><b id="vDet">0</b></div>
       </div>
       <div class="phase" id="vPhase"></div>
@@ -2646,6 +2646,9 @@ const IDX=[
   {k:"rsp",n:"S&P равновзв.",fund:"RSP",A:1.6600,B:0.03753,avg:14}];
 /* P(закрытие на 10%+ ниже текущего в ближайшие 63 сессии) по общему баллу */
 const tailOf=(x,score)=>1/(1+Math.exp(x.A+x.B*score));
+/* v5.9: сколько раз такое падение S&P было на деле — доля дней 2000–2026 в той же полосе балла: [нижняя граница, %, подпись] */
+const TAIL_HIST=[[-Infinity,49,"ниже −30"],[-30,34,"−30…−10"],[-10,16,"−10…0"],[0,14,"0…10"],[10,16,"10…20"],[20,5,"20…30"],[30,4,"от 30"]];
+const tailBand=score=>TAIL_HIST.filter(b=>score>=b[0]).pop();
 /* ряд [{d,v}] по возрастанию даты → от максимума за 252 сессии и к 200-дневной, на дату asOf включительно */
 const trendOf=(s,asOf)=>{
   const w=(s||[]).filter(p=>p&&p.v>0&&(!asOf||p.d.toISOString().slice(0,10)<=asOf));
@@ -3444,8 +3447,11 @@ function dataAsOfNow(){return sessionOf((spxNow()||{}).rows,[fredCached("VIXCLS"
 /* ⟦PANIC-CORE⟧ */
 /* v5.7.0: «Паника при здоровой экономике». Медленный балл — та же семейная агрегация, что в compute() и aggregate(),
    только по медленным карточкам: ликвидность без волы ставок, кредит без импульса HY, макро; блоки «Рынок» и
-   «Режимы» в нём не участвуют. Меньше PANIC.minSlow медленных карточек с данными — балла нет и поправки нет. */
-const PANIC={vix:30,term:1.05,slow:10,pts:15,minSlow:10};
+   «Режимы» в нём не участвуют. Меньше PANIC.minSlow медленных карточек с данными — балла нет и поправки нет.
+   v5.9: поправка растёт плавно — 0 при медленном балле +5 и ниже, +15 при +15 и выше, между ними по прямой. Раньше она
+   включалась целиком выше +10, и одна карточка у порога (IG 99 → 101) двигала общий балл на 19 пунктов, а долю — со 100%
+   на 50%. На 2000–2026 сделки и результат те же (Sharpe 0,674, просадка −22,8%, 82 смены доли). */
+const PANIC={vix:30,term:1.05,lo:5,hi:15,pts:15,minSlow:10};
 const PANIC_FAST=["spx","spx_mom","vix","vixterm","ratevol","hy_mom","jpy","goldreal","btc","stagf","oil","cny","dxy"];
 const slowOf=(blocks,ind,data,scoreOf)=>{
   let acc=0,tw=0,n=0;
@@ -3460,8 +3466,9 @@ const slowOf=(blocks,ind,data,scoreOf)=>{
 };
 const panicOf=(vix,term,slow)=>{
   const panic=(Number.isFinite(vix)&&vix>=PANIC.vix)||(Number.isFinite(term)&&term>=PANIC.term);
-  const healthy=Number.isFinite(slow)&&slow>PANIC.slow;
-  return {panic,healthy,on:panic&&healthy,pts:panic&&healthy?PANIC.pts:0};
+  const k=Number.isFinite(slow)?Math.max(0,Math.min(1,(slow-PANIC.lo)/(PANIC.hi-PANIC.lo))):0;
+  const pts=panic?Math.round(PANIC.pts*k+1e-9):0;                 /* 1e-9 — чтобы 7,5 из-за хвоста double не стало 7 */
+  return {panic,on:pts>0,pts};
 };
 /* ⟦/PANIC-CORE⟧ */
 const DETECTORS=[
@@ -3653,15 +3660,15 @@ const DETECTORS=[
     продажа идёт как прежде. Реплика движка 2003–2026: Sharpe 0,83 → 0,84, смен доли 2,6 → 2,4 в год, просадка та
     же; ни в одном году не хуже. */
  {id:"d_panic",triad:false,name:"Паника при здоровой экономике",
-  logic:"Паника: VIX ≥ 30 или VIX/VIX3M ≥ 1,05. Экономика здорова: медленный балл выше +10 — кредит, экономика и ликвидность без рыночных и быстрых карточек (та же формула, что у общего балла). АКТИВЕН: оба условия → +15: в панику блок «Рынок» повторяет само падение, а на истории такие дни шли перед доходностью выше обычной. НАБЛЮДЕНИЕ: паника при медленном балле +10 и ниже — поправки нет, падение дошло до кредита и экономики. Меньше 10 из 15 медленных карточек с данными — поправки нет.",
+  logic:"Паника: VIX ≥ 30 или VIX/VIX3M ≥ 1,05. Здоровье экономики — медленный балл: кредит, экономика и ликвидность без рыночных и быстрых карточек (та же формула, что у общего балла). АКТИВЕН: паника при медленном балле выше +5 — поправка растёт плавно: 0 при +5, +8 при +10, +15 при +15 и выше. В панику блок «Рынок» повторяет само падение, а на истории такие дни шли перед доходностью выше обычной. НАБЛЮДЕНИЕ: паника при медленном балле +5 и ниже — поправки нет, падение дошло до кредита и экономики. На риск падения поправка не влияет. Меньше 10 из 15 медленных карточек с данными — поправки нет.",
   eval(){
     const S=slowOf(BLOCKS,IND,state.data,scoreOf), vix=state.vix??null, term=state.vixTerm??null;
     const P=panicOf(vix,term,S.score);
-    state.slowScore=S.score; state.panicCalm=P.on;
+    state.slowScore=S.score; state.panicCalm=P.on; state.panicPts=S.score==null?0:P.pts;
     if(S.score==null) return {st:"calm",pts:0,inputs:"медленных карточек с данными "+S.n+" из 15 — ожидание"};
     return {st:P.on?"good":P.panic?"watch":"calm",pts:P.pts,
       inputs:"VIX "+(vix==null?"нет данных":fmt(vix,1))+" · VIX/VIX3M "+(term==null?"нет данных":fmt(term,2))+" · медленный балл "+sign(S.score)+fmt(S.score,1)
-        +(P.on?" — паника при здоровой экономике":P.panic?" — паника, но медленный балл не выше +10: поправки нет":"")};
+        +(P.on?" — паника при здоровой экономике":P.panic?" — паника дошла до кредита и экономики: поправки нет":"")};
   }}
 ];
 const STATE_LABEL={calm:"СПОКОЙНО",watch:"НАБЛЮДЕНИЕ",fired:"СРАБОТАЛ",good:"АКТИВЕН"};
@@ -3995,8 +4002,11 @@ function compute(){
              crisis:{w:"КРИЗИС · ЗАЩИТА",c:"var(--fault)"},nodata:{w:"НЕДОСТАТОЧНО ДАННЫХ",c:"var(--neutral)"}};
   /* риск просадки: P(S&P закроется на 10%+ ниже текущего в ближайшие 63 сессии) — логистическая модель по
      общему баллу, 2000–2026, вне выборки лучше базовой частоты в обеих половинах (Brier skill 0,09 и 0,22);
-     средняя частота таких падений за 2000–2026 — 17% */
-  const tailP= noData?null: tailOf(IDX[0],score), TAIL_BASE=0.17;   /* IDX[0] — S&P: 1/(1+e^(1,6074+0,03888·балл)) */
+     средняя частота таких падений за 2000–2026 — 17%.
+     v5.9: балл для риска — без поправки паники: модель обучена без неё, и с +15 плитка в панику показывала 13% при
+     21% у модели и 27% на деле (75 дней, 14 эпизодов до 2026 года) */
+  const riskScore=Math.max(-100,Math.min(100,(totalW?acc/totalW:0)+state.detPts-(state.panicPts||0)));
+  const tailP= noData?null: tailOf(IDX[0],riskScore), TAIL_BASE=0.17, band=tailBand(riskScore);   /* IDX[0] — S&P: 1/(1+e^(1,6074+0,03888·балл)) */
 
   $("vWord").textContent=REG[regime].w; $("vWord").style.color=REG[regime].c;
   const nearEdge=(v,edges)=>edges.some(e=>Math.round(v)===e&&v!==e);
@@ -4013,6 +4023,7 @@ function compute(){
   $("vCoin").style.color= coinScore>=10?"var(--calm)":coinScore<=-10?"var(--fault)":"var(--ink)";
   $("vTail").textContent= tailP==null?"—":Math.round(tailP*100)+"%";
   $("vTail").style.color= tailP==null?"var(--ink)": tailP>=0.30?"var(--fault)": tailP>=0.20?"var(--tension)": tailP<=0.12?"var(--calm)":"var(--ink)";
+  $("vTailHist").textContent= tailP==null?"в среднем 17%":"при балле "+band[2]+(state.panicPts?" (без поправки паники)":"")+" было "+band[1]+"%";
   $("needle").style.left=((score+100)/200*100)+"%";
   $("vStamp").textContent="бюллетень · "+new Date().toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   const ob=$("overrideBanner");
@@ -4138,7 +4149,7 @@ function compute(){
   state.decision={v:5,settled:state.settled===true,noData,dataAsOf,composite:+score.toFixed(2),lead:+leadScore.toFixed(2),coin:+coinScore.toFixed(2),
     regime,regimeWord:REG[regime].w,raw,rung:cur,pct:cur==null?null:PCT[cur],since,pend,pendPct:pend==null?null:PCT[pend],pendSession,
     override:!!override,frozen:holdNote==="frozen",freezeBy:frozenFor(cur??2),triggers:trig,
-    tail:tailP==null?null:{p:+tailP.toFixed(4),base:TAIL_BASE},action:act,source,memory,coverage:{got,total}};
+    tail:tailP==null?null:{p:+tailP.toFixed(4),base:TAIL_BASE,band:band[2],hist:band[1]/100},action:act,source,memory,coverage:{got,total}};
   /* v5.5: поля поправки — только пока она включена (выключенная не меняет ни байта решения) */
   if(own) state.decision.owner={cap:own.cap,since:own.since,until:own.until,reason:own.reason,
     eff:cur==null?null:ownerEff(sh?sh.base:PCT[cur],own),limiting:ownLim,delta:+ownDelta.toFixed(2)};
@@ -4148,7 +4159,7 @@ function compute(){
     eff:sh.base,final:sh.eff,lifting:sh.lifting,delta:+insDelta.toFixed(2)};
 
   /* v5.1: справочный блок «Индексы» — после решения и в обёртке: сбой справки не должен задеть долю */
-  try{ paintIndices(score,noData); }catch(e){ dbg("блок «Индексы»",String(e&&e.message||e)); }
+  try{ paintIndices(riskScore,noData); }catch(e){ dbg("блок «Индексы»",String(e&&e.message||e)); }
 
   /* ── дневник решений: ведётся на сервере (ledger), страница только показывает ──
      одна запись на торговую сессию; рядом — реализованное движение S&P и сравнение прогноза риска с фактом */
@@ -4400,7 +4411,7 @@ function buildSnapshot(){
     missing_indicators:missing, composite_history_this_tab:hist,
     decision:(()=>{const d=state.decision||{};return {risk_regime:d.regimeWord,share_of_norm:d.pct!=null?d.pct+"% стратегической нормы акций":"—",
       pending:d.pend!=null?"кандидат на смену доли: "+d.pendPct+"% (подтверждение на следующей торговой сессии)":"нет",
-      tail_risk:d.tail?Math.round(d.tail.p*100)+"% (в среднем "+Math.round(d.tail.base*100)+"%)":"—",
+      tail_risk:d.tail?Math.round(d.tail.p*100)+"% (в среднем "+Math.round(d.tail.base*100)+"%; на деле при балле "+d.tail.band+" было "+Math.round(d.tail.hist*100)+"%)":"—",
       action:d.action||"",
       ...(d.owner?{owner_override:"поправка владельца: держать не больше "+d.owner.cap+"% нормы с "+d.owner.since+" по "+d.owner.until+(d.owner.reason?" ("+d.owner.reason+")":"")+"; действующая доля "+d.owner.eff+"%, доля модели "+d.pct+"%; с начала поправки "+(d.owner.delta>0?"+":"")+d.owner.delta+" п.п. к модели"}:{}),
       ...(d.insider?{insider_rule:"правило всплеска покупок инсайдеров (включено владельцем): "+d.insider.share+"% нормы с "+d.insider.since+" по "+d.insider.until+" после месяца со всплеском "+d.insider.month+" (z "+d.insider.z+"); доля после правила "+d.insider.eff+"%, доля модели "+d.pct+"%"+(d.owner?"; поправка владельца старше правила, итоговая доля "+d.insider.final+"%":"")+"; с начала окна "+(d.insider.delta>0?"+":"")+d.insider.delta+" п.п. к модели"}:{}),
