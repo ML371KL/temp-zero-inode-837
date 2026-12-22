@@ -286,6 +286,15 @@
   @media (max-width:520px){.hh-tab .hh-dt{display:none}
     .hh-tab .hh-dn{display:block;font-family:var(--mono);font-size:10.5px;color:var(--ink-soft);padding-top:1px}
     .hh-tab .hh-dn.stale{color:var(--tension)}}
+  /* v5.9: «Экономика сейчас» — вывод строкой и таблица в две половины; дата и пометка — у каждой строки и в заголовке раздела */
+  .econ-card{grid-column:1/-1;min-height:0} .card.econ-card::before{background:var(--neutral)} .econ-card.s-na{opacity:1}
+  .econ-card .c-top,.econ-card .c-delta,.econ-card .c-spark,.econ-card .zones,.econ-card .c-meta,.econ-card .c-note:empty{display:none}
+  .econ-card .c-val.txt{font-family:var(--sans);font-size:16px;font-weight:600;letter-spacing:0;line-height:1.4;padding-top:0}
+  .econ-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:0 34px;align-items:start}
+  .econ-two small{color:var(--ink-soft);font-size:10.5px}
+  @media (max-width:1010px){.econ-two table+table thead{display:none}}
+  @media (max-width:520px){.econ-two .hh-tab td{font-size:12px;padding-left:8px} .econ-two small{display:block;line-height:1.2}}
+  .det-radar{font-size:12px;color:var(--tension);padding-left:6px;line-height:1.45}
   .idx-flag b{font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--on-brand);background:var(--tension);padding:1px 7px;border-radius:9px;margin-right:4px;white-space:nowrap}
   .c-kind.coin{color:var(--ink-soft)}
   .c-meta a{text-decoration:none;border-bottom:1px dotted var(--ink-soft)}
@@ -454,6 +463,8 @@
   <div class="ai-out" id="aiOut" hidden></div>
   </details>
 </div>
+
+<div id="blocksTop"></div>
 
 <details class="panel">
   <summary>Источники и ключи (уже настроено — открывать не обязательно)</summary>
@@ -1209,7 +1220,8 @@ const CONFIG={
   CYCLE:{
     bet:"денежные потоки от ИИ придут по расписанию, а короткое фондирование останется дешёвым",
     capexTickers:["MSFT","GOOGL","AMZN","META","ORCL","CRWV"], /* узкий радар №1: чей капекс несёт ставку (CRWV — самый закредитованный чистый носитель) */
-    bdcTickers:["ARCC","OBDC","FSK","BXSL","GBDC","MFIC"]      /* узкий радар №2: непрозрачный канал финансирования */
+    bdcTickers:["ARCC","OBDC","FSK","BXSL","GBDC","MFIC"],     /* узкий радар №2: непрозрачный канал финансирования */
+    radarNames:["Nscale","Nebius","IREN","TeraWulf","Applied Digital","Crusoe","OpenAI","Anthropic","xAI"] /* v5.9: кто несёт ставку вне корзины — наблюдение, 0 пунктов */
     /* v4.9: справочные гео/тарифные секции удалены — на балл не влияли (нефтяной шок
        ловится ценой WTI напрямую); лента показывает только то, что двигает вердикт */
   },  /* номинальный ВВП США, $млрд — резерв нормировки резервов; обновляйте изредка */
@@ -1389,6 +1401,7 @@ const SERIES_LIMITS={SOFR:40,IORB:60,WALCL:90,WTREGEN:90,RRPONTSYD:300,WRESBAL:9
   THREEFYTP10:160,WMTSECL1:60,FORLTTOTALNET99996:40,CFNAI:40,   /* v4.15: справочный блок «контекст» (срочная премия, кастодия ФРС, TIC, CFNAI) */
   DFEDTARU:240,BAMLH0A3HYC:520,BAMLH0A1HYBB:520,                /* v5.0: путь ФРС; расслоение кредита CCC/BB (справочно). v5.5.1: IORB 60 и DFEDTARU 240 дней — ставка покрывает окна SOFR (40 сессий) и 2-летки (160 сессий) */
   UMCSENT:620,W875RX1:26,EXHOSLUSM495S:15,MORTGAGE30US:60,DRCCLACBS:150,DRSFRMACBS:150, /* v5.3: «Домохозяйства и жильё» (справочно) */
+  GDPNOW:8,WEI:20,RRSFS:20,ICSA:60,CPIAUCSL:26,PCEPILFE:26,PERMIT:20,   /* v5.9: «Экономика сейчас» (справочно) */
   DEXJPUS:70,DEXCHUS:70,UNRATE:30,RPONTTLD:20};    /* ленивые резервы: не предзагружаются; CPI/зарплаты 26 — запас на дыры ряда для г/г по датам */
 /* Примечание (июль-2026, по внешнему аудиту): FRED может отдавать BAML-серии (HY/IG OAS)
    ограниченным окном ~3 лет — наш лимит 520 точек (≈2 года) в окно помещается, P₂ᵧ живёт. */
@@ -1418,8 +1431,9 @@ const SANITY={SOFR:[0,15],IORB:[0,15],WALCL:[2e6,2.5e7],WTREGEN:[2,2.5e6],
   T10YIE:[-1,8],DCOILWTICO:[-60,300],DGS2:[-1,16],DGS10:[-1,16],CPILFESL:[100,600],
   CES0500000003:[10,90],PAYEMS:[1.1e5,2.3e5],DTWEXBGS:[70,200],NFCI:[-3,12],
   DRTSCILM:[-100,100],GDP:[15000,80000],DEXJPUS:[60,400],DEXCHUS:[4,12],UNRATE:[1,30],
-  UMCSENT:[20,130],W875RX1:[3000,60000],EXHOSLUSM495S:[1e6,1.2e7],MORTGAGE30US:[1,25],DRCCLACBS:[0.5,15],DRSFRMACBS:[0.3,20]};
-const MONTHLY_FILL=new Set(["CPILFESL","CES0500000003"]);
+  UMCSENT:[20,130],W875RX1:[3000,60000],EXHOSLUSM495S:[1e6,1.2e7],MORTGAGE30US:[1,25],DRCCLACBS:[0.5,15],DRSFRMACBS:[0.3,20],
+  GDPNOW:[-60,60],WEI:[-20,20],RRSFS:[5e4,1e6],ICSA:[5e4,1e7],CPIAUCSL:[100,900],PCEPILFE:[50,400],PERMIT:[200,4000]};
+const MONTHLY_FILL=new Set(["CPILFESL","CES0500000003","CPIAUCSL","PCEPILFE"]);
 async function fredFetch(series){
   if(FREDINFLIGHT[series]) return FREDINFLIGHT[series];
   const p=(async()=>{
@@ -2417,6 +2431,28 @@ addInd({id:"ai_bet",block:"context",info:true,staleDays:5,name:"Цена ста�
      note:"Корзина компаний, чьи расходы несут ставку на ИИ ("+CONFIG.CYCLE.capexTickers.join(", ")+"). Устойчивое отставание — рынок уже переоценивает ставку, даже когда новостные радары молчат.",
      zi,date:b.date};
  }});
+/* v5.9: «Деньги под ИИ» — откуда деньги на стройку: капекс пяти компаний корзины к их операционному потоку по отчётности SEC
+   (ключ sec:capex собирает сборщик раз в сутки; CoreWeave нет — она живёт на долге с самого начала). Выше 100% — стройка идёт
+   на заёмные: III кв. 2026 года — впервые с 2018-го. Квартал показывается, когда отчитались все пять. Вне балла.
+   Ядро исполняет scripts/aicash-test.mjs. */
+/* ⟦AICASH-CORE⟧ */
+function aiCashOf(j){
+  const q=(j&&Array.isArray(j.q)?j.q:[]).filter(r=>r&&/^\d{4}Q[1-4]$/.test(r.q||"")&&r.c>0&&r.o>0).sort((a,b)=>a.q<b.q?-1:1);
+  if(!q.length) return null;
+  const R=r=>r.c/r.o*100, L=s=>["I","II","III","IV"][+s[5]-1]+" кв. "+s.slice(0,4), c=q[q.length-1], p=q[q.length-2]||null, y=q.find(r=>r.q===(+c.q.slice(0,4)-1)+c.q.slice(4))||null, v=R(c);
+  return {v,zi:v<60?0:v<=100?1:2,label:L(c.q),c:c.c,o:c.o,prev:p&&{label:L(p.q),v:R(p)},year:y&&{label:L(y.q),v:R(y)},end:c.end,series:q.map(r=>({d:new Date(r.end+"T00:00:00Z"),v:R(r)}))};
+}
+/* ⟦/AICASH-CORE⟧ */
+addInd({id:"ai_cash",block:"context",info:true,notify:false,staleDays:140,name:"Деньги под ИИ: капекс к операционному потоку",unit:"%",
+ zones:[{l:"до 60% — из своих денег",s:1},{l:"60–100%",s:0},{l:"выше 100% — в долг",s:-1}],
+ link:"https://www.sec.gov/search-filings",
+ async load(){
+   const r=aiCashOf(SNAP&&SNAP.responses&&SNAP.responses["sec:capex"]);
+   if(!r) return {value:"—",delta:"нет данных",note:"",zi:null};
+   return {value:fmt(r.v,0),delta:r.label+": капекс "+fmt(r.c,0)+", поток "+fmt(r.o,0)+" млрд $"+(r.prev?" · квартал назад "+fmt(r.prev.v,0)+"%":"")+(r.year?" · год назад "+fmt(r.year.v,0)+"%":""),
+     note:"Microsoft, Alphabet, Amazon, Meta и Oracle, отчётность SEC. Выше 100% стройка ИИ идёт на заёмные деньги — здесь ставка панели уязвима.",
+     zi:r.zi,date:new Date(r.end+"T00:00:00Z"),series:r.series};
+ }});
 addInd({id:"bdc_px",block:"context",info:true,staleDays:5,name:"Частный кредит: корзина BDC против S&P",unit:"%",
  zones:[{l:"сильнее рынка",s:1},{l:"вровень (±5%)",s:0},{l:"отстаёт на 5–15%",s:-1},{l:"отстаёт >15%",s:-2}],
  link:"https://finance.yahoo.com/",
@@ -2598,6 +2634,70 @@ addInd({id:"households",block:"context",info:true,notify:false,rows:true,wide:tr
    return r;
  }});
 
+/* v5.9: «Экономика сейчас» — вывод одной строкой и таблица «сейчас · было». Балла нет: на 2000–2026 эти ряды прогноз падений
+   не улучшают, а картины экономики на странице не было. Строки «Домохозяйств и жилья» здесь не повторяются. Правила вывода:
+   рост — GDPNow (<1 слабый, 1–2,5 умеренный, >2,5 сильный; к прошлому кварталу −1 и ниже замедляется, +1 и выше ускоряется);
+   инфляция — базовый CPI, 3 месяца в годовом темпе минус год к году (±0,4); найм — зоны карточки «Пейроллы»; увольнения —
+   первичные заявки к году назад (+10%); рецессия — модель ФРС по EBP (28 и 50% — 75-й и 90-й перцентили с 1973 года).
+   Помощники hh* — из ⟦HOUSEHOLDS-CORE⟧. Ядро исполняет scripts/econ-test.mjs. */
+/* ⟦ECON-CORE⟧ */
+const ECON_KEYS=["GDPNOW","WEI","RRSFS","PAYEMS","ICSA","CPIAUCSL","CPILFESL","PCEPILFE","PERMIT","DFII10"];
+const econMean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+/* год к году k месяцев назад и темп за 3 месяца в годовом выражении — по календарю; дыра в ряду → null */
+const econYoY=(s,k)=>{const n=hhMonth(s[s.length-1].d)-(k||0), at=m=>s.find(p=>hhMonth(p.d)===m), a=at(n), b=at(n-12); return a&&b?(a.v/b.v-1)*100:null;};
+const econAnn3=s=>{const b=hhAgoMonths(s,3); return b?(Math.pow(s[s.length-1].v/b.v,4)-1)*100:null;};
+const econAgoDays=(s,n)=>{const t=+s[s.length-1].d-n*864e5; let b=null; for(const p of s){ if(+p.d<=t) b=p; else break; } return b;};
+/* src: ряды FRED [{d:Date,v}]; prob: [[дата, вероятность рецессии]]; hireZone: средний прирост занятости → номер зоны карточки «Пейроллы» */
+function econOf(src,prob,hireZone,now){
+  const get=k=>Array.isArray(src[k])&&src[k].length>=2?src[k]:null, end=s=>s[s.length-1], pr=(prob||[]).filter(r=>r&&Number.isFinite(+r[1]));
+  if(!ECON_KEYS.some(get)&&!pr.length) return null;
+  const rows=[], N=(v,d,u)=>v==null?"—":hhNum(v,d)+(u||""), S=(v,d,u)=>v==null?"—":hhSig(v,d)+(u||"");
+  const row=(k,name,days,s,f)=>{ if(!s){rows.push({k,name,miss:true});return null;} const r=f(s), d=end(s).d;
+    rows.push({k,name,val:r.val,vs:r.vs||"",was:r.was,ws:r.ws||"",date:r.date||hhMonLabel(d),stale:now-+d>days*864e5}); return r; };
+  const g=row("GDPNOW","ВВП, оценка GDPNow",130,get("GDPNOW"),s=>{const a=end(s),b=s[s.length-2];
+    return {v:a.v,dv:a.v-b.v,val:N(a.v,1,"%"),was:N(b.v,1,"%"),ws:"прошлый кв.",date:hhQLabel(a.d)};});
+  row("WEI","Недельный индекс WEI",20,get("WEI"),s=>{const b=hhAgoWeeks(s,4); return {val:N(end(s).v,1),was:N(b&&b.v,1),ws:"4 нед. назад",date:hhDayLabel(end(s).d)};});
+  row("RRSFS","Розничные продажи, реальные",90,get("RRSFS"),s=>({val:S(econAnn3(s),1,"%"),vs:"темп 3 мес.",was:S(econYoY(s),1,"%"),ws:"за год"}));
+  const h=row("PAYEMS","Найм, тыс. в месяц",75,get("PAYEMS"),s=>{const a=hhAgoMonths(s,3),b=hhAgoMonths(s,12),v=a?(end(s).v-a.v)/3:null;
+    return {v,val:S(v,0),vs:"3 мес.",was:S(b?(end(s).v-b.v)/12:null,0),ws:"12 мес."};});
+  const c=row("ICSA","Первичные заявки на пособие",16,get("ICSA"),s=>{
+    const four=[0,1,2,3].map(k=>s.slice(0,s.length-k)).filter(x=>x.length), nw=econMean(four.map(x=>end(x).v)), old=four.map(x=>hhAgoWeeks(x,52)).filter(Boolean), was=old.length===4?econMean(old.map(x=>x.v)):null;
+    return {v:was?(nw/was-1)*100:null,val:N(nw/1000,0," тыс."),vs:"4 нед.",was:N(was==null?null:was/1000,0," тыс."),ws:"год назад",date:hhDayLabel(end(s).d)};});
+  row("CPIAUCSL","Инфляция CPI",80,get("CPIAUCSL"),s=>({val:N(econAnn3(s),1,"%"),vs:"темп 3 мес.",was:N(econYoY(s),1,"%"),ws:"за год"}));
+  const i=row("CPILFESL","Базовая инфляция CPI",80,get("CPILFESL"),s=>{const a=econAnn3(s),y=econYoY(s); return {v:a==null||y==null?null:a-y,val:N(a,1,"%"),vs:"темп 3 мес.",was:N(y,1,"%"),ws:"за год"};});
+  row("PCEPILFE","Базовая инфляция PCE",100,get("PCEPILFE"),s=>({val:N(econYoY(s),1,"%"),vs:"за год",was:N(econYoY(s,3),1,"%"),ws:"3 мес. назад"}));
+  row("PERMIT","Разрешения на строительство",90,get("PERMIT"),s=>({val:S(econYoY(s),1,"%"),vs:"за год",was:S(econYoY(s,3),1,"%"),ws:"3 мес. назад"}));
+  row("DFII10","Реальная ставка 10 лет",9,get("DFII10"),s=>{const b=econAgoDays(s,91); return {val:N(end(s).v,2,"%"),was:N(b&&b.v,2,"%"),ws:"3 мес. назад",date:hhDayLabel(end(s).d)};});
+  const q=row("RECPROB","Вероятность рецессии за 12 мес.",75,pr.length?pr.map(r=>({d:new Date(r[0]+"T00:00:00Z"),v:+r[1]*100})):null,s=>{const b=s.length>1?s[s.length-2]:null;
+    return {v:end(s).v,val:N(end(s).v,0,"%"),was:N(b&&b.v,0,"%"),ws:"месяц назад"};});
+  const out=[];
+  if(g) out.push("рост "+(g.v<1?"слабый":g.v<=2.5?"умеренный":"сильный")+(g.dv<=-1?", замедляется":g.dv>=1?", ускоряется":""));
+  if(i&&i.v!=null) out.push("инфляция "+(i.v>0.4?"ускоряется":i.v<-0.4?"замедляется":"ровная"));
+  const hw=h&&h.v!=null?["найм сильный","найм слабый","найм почти остановился","занятость сокращается"][hireZone(h.v)]:"", fw=c&&c.v!=null?(c.v>10?"увольнения растут":"увольнений нет"):"";
+  if(hw||fw) out.push([hw,fw].filter(Boolean).join(", "));
+  if(q) out.push("вероятность рецессии "+q.val+" — "+(q.v<28?"обычный уровень":q.v<=50?"повышена":"высокая"));
+  const line=out.join(" · ")||"данных для вывода нет";
+  return {value:line.charAt(0).toUpperCase()+line.slice(1),delta:"",note:"",zi:0,rows};
+}
+/* ⟦/ECON-CORE⟧ */
+const econRowsHTML=rows=>{
+  const cell=(v,s)=>esc(v)+(s?" <small>"+esc(s)+"</small>":"");
+  const tab=a=>`<table class="hh-tab"><thead><tr><th></th><th>сейчас</th><th>было</th><th class="hh-dt">данные</th></tr></thead><tbody>${
+    a.map(r=>r.miss?`<tr><td>${esc(r.name)}</td><td colspan="3" class="hh-miss">нет данных</td></tr>`
+      :`<tr><td>${esc(r.name)}<span class="hh-dn${r.stale?" stale":""}">${esc(r.date)}</span></td><td>${cell(r.val,r.vs)}</td><td>${cell(r.was,r.ws)}</td><td class="hh-dt${r.stale?" stale":""}">${esc(r.date)}</td></tr>`).join("")}</tbody></table>`;
+  const k=Math.ceil(rows.length/2); return `<div class="econ-two">${tab(rows.slice(0,k))}${tab(rows.slice(k))}</div>`;
+};
+addInd({id:"econ",block:"econ",info:true,notify:false,rows:true,txt:true,cls:"econ-card",rowsHTML:econRowsHTML,name:"Экономика сейчас",unit:"",
+ zones:[{l:"справка",s:0}],
+ link:"https://fred.stlouisfed.org/",
+ async load(){
+   const src={}, errs=[];
+   await Promise.all(ECON_KEYS.map(async k=>{ try{ src[k]=await fred(k); }catch(e){ src[k]=null; errs.push(e&&e.message||"ошибка"); } }));
+   const r=econOf(src,SNAP&&SNAP.responses&&SNAP.responses["frb:recprob"],IND.find(i=>i.id==="payrolls").zone,Date.now());
+   if(!r) throw new Error(errs[0]||"EMPTY");
+   return r;
+ }});
+
 /* v5.6: «Всплеск покупок инсайдеров» — сигнал панели 840 (SEC Form 4, https://ml371kl.github.io/temp-zero-inode-840/).
    Всплеск месяца m — число разных эмитентов с покупками инсайдеров за 3 месяца выше среднего за прошлые 36 месяцев на 2σ и
    больше (z ≥ 2). Такое было 2008-12, 2015-08…10, 2018-12…2019-01, 2020-03…05: через 12 месяцев S&P в среднем +28%
@@ -2687,6 +2787,8 @@ addInd({id:"insider_surge",block:"context",info:true,notify:false,staleDays:45,n
  }});
 
 const BLOCKS={
+  /* v5.9: сводка экономики — сразу под вердиктом (top), вне балла */
+  econ:{title:"Экономика сейчас",w:0,ctx:true,top:true,desc:"справочно · в балл не входит"},
   plumb:{title:"I · Водопровод ликвидности",short:"Ликвидность",w:25,desc:"резервы, RRP, фондинг, NFCI · TGA справочно"},
   credit:{title:"II · Кредит: публичные цены против марок",short:"Кредит",w:25,desc:"HY/IG, SLOOS, BDC"},
   market:{title:"III · Рынок и внутренности",short:"Рынок",w:20,desc:"тренд, импульс, вола, ширина"},
@@ -3561,6 +3663,22 @@ const capexLatchStep=(prev,newsFired,day,rel,sess,spx)=>{
   return {cx:p,hold:true,off:null};
 };
 /* ⟦/LATCH-CORE⟧ */
+/* v5.9: радар ИИ вне корзины — факты-отступления компаний CYCLE.radarNames из тех же лент и от того же судьи. Наблюдение:
+   0 пунктов, без заморозки и рубильника. 9.12.2026 Nscale остановила стройку для Anthropic из-за нехватки денег; судья признал
+   это отступлением, но в корзине её нет. Компания события — ближайшее имя перед глаголом, иначе первое в заголовке. Все
+   заголовки одной компании за окно новостей — одно событие. Ядро исполняет scripts/radar-test.mjs. */
+/* ⟦RADAR-CORE⟧ */
+function radarOf(items,names){
+  const rx=new RegExp("(?<![\\w$])(?:"+names.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(?!\\w)","gi"), by=new Map();
+  for(const x of items||[]){ if(x.cls!=="fact"||x.driver!=="retreat"||x.sym) continue;
+    const at=x.m&&Number.isFinite(x.m.at)?x.m.at:0, hits=[...String(x.h).matchAll(rx)]; if(!hits.length) continue;
+    const m=hits.filter(h=>h.index+h[0].length<=at).pop()||hits[0], co=names.find(n=>n.toLowerCase()===m[0].toLowerCase());
+    const e=by.get(co)||{co,n:0,t:0,h:"",u:""}; e.n++; if((x.t||0)>=e.t){e.t=x.t||0;e.h=x.h;e.u=x.u||"";} by.set(co,e); }
+  return [...by.values()].sort((a,b)=>b.t-a.t);
+}
+/* ⟦/RADAR-CORE⟧ */
+const radarDay=t=>{const d=new Date(t*1000); return d.getUTCDate()+" "+HH_MON[d.getUTCMonth()];};
+const radarText=R=>R.map(e=>e.co+" ("+radarDay(e.t)+(e.n>1?", заголовков "+e.n:"")+")").join(", ");
 /* v5.8.0: память ступени ДО шага машины — тот же источник, что в compute(): писатель → журнал сервера → браузер */
 function prevRungMemory(){
   const W=(typeof window!=="undefined"&&window.__RUNG_WRITER)||null;
@@ -3627,6 +3745,7 @@ const DETECTORS=[
   eval(){
     /* v5.0: счёт по СОБЫТИЯМ и КОМПАНИЯМ из заголовков, а не по лентам; v5.4 — только по отступлениям */
     const T=newsTally(state.news.capex), D=newsDet(T,"capex");
+    state.radar=radarOf((state.newsRaw||{}).capex,CONFIG.CYCLE.radarNames);
     const base=state.newsAt?("отступление: фактов "+T.fN+(D.fT?" ["+D.fSyms.slice(0,3).join(",")+"]":"")+" · неподтв. "+T.uN+(D.uT?" ("+D.uT+" тик.)":"")
         +(T.fric.n?" · трения стройки (вне балла): "+T.fric.n+" у "+coCount(T.fric.syms.length)+" ["+T.fric.syms.join(",")+"]":"")
         +(T.unclear.n?" · без причины (вне балла): "+T.unclear.n:"")+(T.out?" · вне корзины: "+T.out:"")+" · мнений: "+T.oN+llmTag()):"сканер: ожидание";
@@ -3818,7 +3937,7 @@ function renderDetectors(){
     el.className="det st-calm";el.id="det_"+d.id;
     el.innerHTML=`<div class="det-top"><div class="det-name">${d.name}${d.triad?' <span class="triad">·триада·</span>':""}</div>
       <span class="det-state">—</span></div>
-      <div class="det-inputs">…</div>
+      <div class="det-inputs">…</div>${d.id==="d_capex"?'<div class="det-radar" id="detRadar" hidden></div>':""}
       <div class="det-logic">${esc(d.logic)}</div>
       <div class="det-top" style="margin-top:auto"><span class="det-pts"></span></div>`;
     g.appendChild(el);
@@ -3845,6 +3964,7 @@ function evalDetectors(){
     if(r.pts) linesShown.push({name:"Детектор: "+d.name,val:STATE_LABEL[r.st],score:r.pts,w:2});
   });
   state.detPts=pts; state.triadFired=firedTriad;
+  { const el=$("detRadar"), R=state.radar||[]; if(el){ el.hidden=!R.length; el.textContent=R.length?"Отступают вне корзины (0 пунктов): "+radarText(R):""; } }
   const b=$("bs_det");
   b.textContent="поправка: "+(pts>0?"+":pts<0?"−":"")+Math.abs(pts);
   b.className="bscore "+(pts>0?"pos":pts<0?"neg":"");
@@ -3906,14 +4026,14 @@ function zonesHTML(ind,zi){
   return `<div class="zones">${ind.zones.map((z,i)=>`<span class="zone${i===zi?" act z"+z.s:""}">${z.l}</span>`).join("")}</div>`;
 }
 function renderBlocks(){
-  const root=$("blocks");root.innerHTML="";
+  const root=$("blocks"), top=$("blocksTop");root.innerHTML="";top.innerHTML="";
   for(const bid in BLOCKS){
     const b=BLOCKS[bid];
     const sec=document.createElement("section");sec.className="block";
     sec.innerHTML=`<div class="block-head"><h2>${b.title}</h2><span class="bw">${b.ctx?b.desc:b.desc+" · вес "+b.w+"%"}</span><span class="bscore" id="bs_${bid}"${b.ctx?' style="display:none"':""}>—</span></div><div class="grid" id="grid_${bid}"></div>`;
-    root.appendChild(sec);
+    (b.top?top:root).appendChild(sec);
     IND.filter(i=>i.block===bid).forEach(ind=>{
-      const c=document.createElement("article");c.className="card s-na loading"+(ind.wide?" wide-card":"");c.id="card_"+ind.id;
+      const c=document.createElement("article");c.className="card s-na loading"+(ind.wide?" wide-card":"")+(ind.cls?" "+ind.cls:"");c.id="card_"+ind.id;
       c.innerHTML=`<div class="c-top"><div class="c-name">${ind.name}</div>${scoreBadge(null,ind.info)}</div>
         <div class="c-val">···</div><div class="c-delta"></div>${ind.rows?'<div class="c-rows"></div>':""}<div class="c-note">в очереди…</div>
         <div class="c-spark"><canvas></canvas></div>
@@ -3940,10 +4060,10 @@ function paintCard(ind,res,err){
   const c=$("card_"+ind.id);if(!c)return;
   /* v5.3: справочная карточка со строками может прийти без главного ряда (zi=null) — тогда без балла и без активной зоны */
   const sc=err||res.zi==null?null:scoreOf(ind,res);
-  c.className="card "+statusClass(sc)+(ind.wide?" wide-card":"");
+  c.className="card "+statusClass(sc)+(ind.wide?" wide-card":"")+(ind.cls?" "+ind.cls:"");
   c.querySelector(".c-top").innerHTML=`<div class="c-name">${ind.name}</div>${scoreBadge(sc,ind.info)}`;
   const zwrap=c.querySelector(".zones"); if(zwrap) zwrap.outerHTML=zonesHTML(ind,err||res.zi==null?-1:res.zi);
-  const rw=c.querySelector(".c-rows"); if(rw) rw.innerHTML=!err&&res.rows?hhRowsHTML(res.rows):"";
+  const rw=c.querySelector(".c-rows"); if(rw) rw.innerHTML=!err&&res.rows?(ind.rowsHTML||hhRowsHTML)(res.rows):"";
   if(err){
     c.querySelector(".c-val").textContent="—";
     c.querySelector(".c-delta").textContent="";
@@ -4231,6 +4351,7 @@ function compute(){
   if(!override&&!noData){
     if((state.hyChg??0)>25) watch.push("кредитные спреды HY расширились на "+Math.round(state.hyChg)+" б.п. за месяц");
     DETECTORS.forEach(d=>{const l=d.last; if(l&&(l.st==="watch"||l.st==="fired")&&l.pts<0) watch.push("детектор «"+d.name+"» — "+STATE_LABEL[l.st]);});
+    if((state.radar||[]).length) watch.push("отступление в стройке ИИ вне корзины: "+esc(radarText(state.radar)));
     if(leadScore<0) watch.push("опережающие ниже нуля ("+sn(leadScore,1)+")");
   }
   $("vPhase").innerHTML='<p><b>Что происходит.</b> '+what+'</p><p><b>Что делать.</b> '+act+'</p>'
@@ -4542,10 +4663,10 @@ function buildSnapshot(){
       obs_date:r.date?r.date.toISOString().slice(0,10):"",
       stale:r.date?daysBetween(r.date,today())>(i.staleDays||9):false,
       /* v5.3: строки карточки («Домохозяйства и жильё») — каждая со своей датой */
-      ...(r.rows?{rows:r.rows.map(x=>x.miss?x.name+": нет данных":x.name+": "+x.val+", за год "+x.chg+", данные за "+x.date+(x.stale?" (задержка)":""))}:{})};
+      ...(r.rows?{rows:r.rows.map(x=>x.miss?x.name+": нет данных":x.was!==undefined?x.name+": "+x.val+(x.vs?" "+x.vs:"")+", было "+x.was+(x.ws?" "+x.ws:"")+", данные за "+x.date+(x.stale?" (задержка)":""):x.name+": "+x.val+", за год "+x.chg+", данные за "+x.date+(x.stale?" (задержка)":""))}:{})};
   }).filter(Boolean);
   const detectors=DETECTORS.map(d=>({name:d.name,state:STATE_LABEL[(d.last||{}).st||"calm"],
-    live_inputs:(d.last||{}).inputs||"",adjustment:(d.last||{}).pts||0,triad_member:!!d.triad,logic:d.logic}));
+    live_inputs:((d.last||{}).inputs||"")+(d.id==="d_capex"&&(state.radar||[]).length?" · отступают вне корзины (0 пунктов): "+radarText(state.radar):""),adjustment:(d.last||{}).pts||0,triad_member:!!d.triad,logic:d.logic}));
   const dts=n=>n.t?new Date(n.t*1000).toISOString().slice(0,10):"";
   const news={
     detector_triggers:taggedTriggers().slice(0,10).map(n=>"["+n.tag+"] "+n.sym+" "+dts(n)+": "+n.h)};

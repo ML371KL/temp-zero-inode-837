@@ -60,17 +60,20 @@ const SERIES={SOFR:40,IORB:60,WALCL:90,WTREGEN:90,WRESBAL:90,
   PAYEMS:20,DTWEXBGS:160,NFCI:120,DRTSCILM:60,GDP:12,DGS10:170,VXVCLS:170,
   THREEFYTP10:160,WMTSECL1:60,FORLTTOTALNET99996:40,CFNAI:40,
   DFEDTARU:240,BAMLH0A3HYC:520,BAMLH0A1HYBB:520,
-  UMCSENT:620,W875RX1:26,EXHOSLUSM495S:15,MORTGAGE30US:60,DRCCLACBS:150,DRSFRMACBS:150}; /* CPI/зарплаты 26: запас на дыры ряда при расчёте г/г по датам;
+  UMCSENT:620,W875RX1:26,EXHOSLUSM495S:15,MORTGAGE30US:60,DRCCLACBS:150,DRSFRMACBS:150,
+  GDPNOW:8,WEI:20,RRSFS:20,ICSA:60,CPIAUCSL:26,PCEPILFE:26,PERMIT:20}; /* CPI/зарплаты 26: запас на дыры ряда при расчёте г/г по датам;
   v4.15: срочная премия Kim-Wright, кастодия ФРС для иностранных ЦБ, TIC чистые покупки, CFNAI — справочный блок «контекст»;
   v5.0: DCOILWTICO 140 → 300 — нефть меряется отношением к своей средней за год (нужно ≥252 торговых дня);
   DFEDTARU — верх коридора ставки ФРС для карточки «путь ФРС» (2-летка минус ставка);
   BAMLH0A3HYC/BAMLH0A1HYBB — спреды CCC и BB для справочной карточки расслоения кредита;
   v5.3: справочная карточка «Домохозяйства и жильё» — настроения Мичигана (620: все месяцы с 1978 плюс запас),
   реальные доходы без трансфертов, продажи вторичного жилья (NAR отдаёт FRED только ~13 мес.), ипотека 30 лет,
-  просрочка по картам и ипотеке (весь ряд с 1991 — ради пика) */
+  просрочка по картам и ипотеке (весь ряд с 1991 — ради пика);
+  v5.9: «Экономика сейчас» — GDPNow, недельный индекс WEI, реальные продажи, первичные заявки, CPI, базовый PCE, разрешения */
 /* v5.3: у новых рядов в снимке остаются только дата и значение (страница больше ничего не читает) —
    ≈40 КБ вместо ≈100 КБ в каждой сборке, а сборки коммитятся раз в 10–20 минут */
-const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRCCLACBS","DRSFRMACBS"]);
+const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRCCLACBS","DRSFRMACBS",
+  "GDPNOW","WEI","RRSFS","ICSA","CPIAUCSL","PCEPILFE","PERMIT"]);
 const slimFred=(s,j)=>{ if(SLIM_FRED.has(s)&&j&&Array.isArray(j.observations))
   j.observations=j.observations.map(o=>({date:o.date,value:o.value})); return j; };
 /* v4.15: бесключевые источники справочного блока — CFTC (Socrata JSON, спекулятивная позиция в E-mini S&P,
@@ -258,6 +261,8 @@ function valid(key,j){
   if(key==="insider:breadth")   return /^\d{4}-(0[1-9]|1[0-2])$/.test(j.asOf||"")&&(j.z===null||Number.isFinite(j.z))&&typeof j.surge==="boolean"&&Number.isFinite(j.thr)&&j.thr>0
     &&Array.isArray(j.history)&&j.history.length>=24&&j.history.every((r,i,a)=>r&&/^\d{4}-(0[1-9]|1[0-2])$/.test(r.m||"")&&(r.z===null||Number.isFinite(r.z))&&(i===0||a[i-1].m<r.m))
     &&j.history.some(r=>r.m===j.asOf&&!r.p); /* v5.6: ≥2 лет, месяцы по возрастанию без повторов, asOf — полный месяц истории */
+  if(key==="frb:recprob")       return Array.isArray(j)&&j.length>=2&&j.every(r=>Array.isArray(r)&&/^\d{4}-\d{2}-\d{2}$/.test(r[0])&&r[1]>=0&&r[1]<=1); /* v5.9 */
+  if(key==="sec:capex")         return /^\d{4}-\d{2}-\d{2}$/.test(j.day||"")&&Array.isArray(j.q)&&j.q.length>=5&&j.q.every(r=>r&&/^\d{4}Q[1-4]$/.test(r.q||"")&&r.c>0&&r.o>0&&Object.keys(r.co||{}).length===5); /* v5.9: ≥5 кварталов — нужен год назад */
   if(key==="cftc:es")           return Array.isArray(j)&&j.length>=52&&j.every(r=>r&&r.report_date_as_yyyy_mm_dd&&+r.open_interest_all>0); /* v4.15: ≥1 год недельных отчётов */
   if(key==="cboe:vixpair")      return /^\d{4}-\d{2}-\d{2}$/.test(j.day||"")&&j.vix>5&&j.vix<150&&j.vix3m>5&&j.vix3m<150; /* v5.6.2: пара VIX/VIX3M одной даты */
   return true;
@@ -279,6 +284,45 @@ function vixPair(vixCsv,vix3mCsv,prev,nowMs){
   if(a&&b&&a.day===b.day&&!(ok&&prev.day>a.day)) return {day:a.day,vix:a.v,vix3m:b.v};
   return ok?{day:prev.day,vix:+prev.vix,vix3m:+prev.vix3m}:null;
 }
+/* v5.9: «Деньги под ИИ» — капекс и операционный поток пяти компаний по отчётности SEC (XBRL companyconcept), ключ sec:capex:
+   {day, q:[{q:"2026Q3", end, c, o, co:{MSFT:[капекс, поток],…}}]}, млрд $, 13 кварталов. Квартал попадает в ряд, когда отчитались
+   все пять. У Oracle свой финансовый год: квартал берётся по среднему месяцу (июнь–август → III кв.). Запрос — раз в сутки
+   (до трёх попыток), прошлое значение живёт до следующего отчёта. SEC просит представляться; почты в запросе нет. */
+const SEC_CIK={MSFT:789019,GOOGL:1652044,AMZN:1018724,META:1326801,ORCL:1341439};
+const SEC_CAP=["PaymentsToAcquirePropertyPlantAndEquipment","PaymentsToAcquireProductiveAssets","PaymentsToAcquireOtherPropertyPlantAndEquipment"];
+const SEC_OCF="NetCashProvidedByUsedInOperatingActivities";
+const secURL=(cik,tag)=>"https://data.sec.gov/api/xbrl/companyconcept/CIK"+String(cik).padStart(10,"0")+"/us-gaap/"+tag+".json";
+/* ответ companyconcept → {конец квартала: сумма}: квартал как есть (80–100 дней) или разница накопленных итогов одного года */
+function secQuarters(j){
+  const D=s=>Date.parse(s+"T00:00:00Z")/864e5, best=new Map(), q={};
+  for(const x of (j&&j.units&&j.units.USD)||[]){ if(!x.start||!x.end||!Number.isFinite(x.val)) continue;
+    const k=x.start+"|"+x.end, p=best.get(k); if(!p||String(x.filed)>=String(p.filed)) best.set(k,x); }      /* уточнённый отчёт — вместо первого */
+  const all=[...best.values()].map(x=>({s:x.start,e:x.end,v:x.val,n:D(x.end)-D(x.start)}));
+  for(const x of all) if(x.n>=80&&x.n<=100) q[x.e]=x.v;
+  for(const x of all) if(!(x.e in q)&&[[170,190],[260,285],[350,380]].some(([a,b])=>x.n>=a&&x.n<=b)){
+    const p=all.find(y=>y.s===x.s&&D(x.e)-D(y.e)>=80&&D(x.e)-D(y.e)<=100); if(p) q[x.e]=x.v-p.v; }
+  return q;
+}
+const secLabel=end=>{const m=+end.slice(5,7)-2, y=+end.slice(0,4)+(m<0?-1:0); return y+"Q"+(Math.floor(((m+12)%12)/3)+1);};
+/* {MSFT:{cap:[{…},…по тегам], ocf:{…}},…} → кварталы, где есть все компании; тег капекса — с самым поздним кварталом */
+function secCombine(co){
+  const names=Object.keys(co), T={};
+  for(const t of names){
+    const cap=co[t].cap.filter(q=>Object.keys(q).length).sort((a,b)=>{const x=Object.keys(a).sort().pop(),y=Object.keys(b).sort().pop(); return x<y?1:x>y?-1:Object.keys(b).length-Object.keys(a).length;})[0]||{};
+    for(const e of Object.keys(cap)) if(e in co[t].ocf){ const r=T[secLabel(e)]=T[secLabel(e)]||{co:{},end:""}; r.co[t]=[cap[e]/1e9,co[t].ocf[e]/1e9]; if(t!=="ORCL"&&e>r.end) r.end=e; } }
+  const r3=v=>+v.toFixed(3);
+  return Object.keys(T).sort().filter(k=>names.every(t=>T[k].co[t])).slice(-13).map(k=>{const v=Object.values(T[k].co);
+    return {q:k,end:T[k].end,c:r3(v.reduce((a,x)=>a+x[0],0)),o:r3(v.reduce((a,x)=>a+x[1],0)),co:Object.fromEntries(Object.entries(T[k].co).map(([t,x])=>[t,x.map(r3)]))};});
+}
+async function getSEC(day){
+  const co={};
+  for(const [t,cik] of Object.entries(SEC_CIK)){ co[t]={cap:[],ocf:{}};
+    for(const tag of [...SEC_CAP,SEC_OCF]){ await sleep(150);                    /* SEC просит не чаще 10 запросов в секунду */
+      let j=null; try{ j=await getJSON(secURL(cik,tag),2); }catch(e){ if(!/HTTP 404/.test(String(e&&e.message))) throw new Error(t+" "+(e&&e.message||e)); }   /* 404 — компания тегом не пользуется */
+      if(tag===SEC_OCF) co[t].ocf=secQuarters(j); else if(j) co[t].cap.push(secQuarters(j)); } }
+  return {day,q:secCombine(co)};
+}
+
 /* условный запрос к stats.json панели 840: prev — прошлая копия из снимка, etag — ETag её ответа. Условие шлётся только при годной
    прошлой копии; 304 → копия как есть. Повторы — на сетевой сбой и HTTP-ошибку; «поля ещё нет» повтором не лечится. */
 async function getInsider(prev,etag){
@@ -339,13 +383,23 @@ async function main(){
     return [lines[0],...lines.slice(-400)].join("\n");
   });
 
-  await put("frb:ebp",async()=>{
-    const lines=String(await getTEXT(FRB_EBP_URL)).trim().split(/\r?\n/);
-    const h=lines[0].split(",").map(x=>x.trim().toLowerCase()), di=h.indexOf("date"), ei=h.indexOf("ebp");
-    if(di<0||ei<0) throw new Error("нет колонок date/ebp");
-    return lines.slice(1).map(l=>{const c=l.split(",");return [String(c[di]||"").trim(),+(+c[ei]).toFixed(4)];})
+  /* v5.9: из того же файла — вероятность рецессии на 12 месяцев (est_prob), последние 14 месяцев */
+  let ebpCSV=null;
+  const ebpCol=async(col,k)=>{
+    if(ebpCSV==null) ebpCSV=String(await getTEXT(FRB_EBP_URL));
+    const lines=ebpCSV.trim().split(/\r?\n/), h=lines[0].split(",").map(x=>x.trim().toLowerCase()), di=h.indexOf("date"), ei=h.indexOf(col);
+    if(di<0||ei<0) throw new Error("нет колонок date/"+col);
+    return lines.slice(1).map(l=>{const c=l.split(",");return [String(c[di]||"").trim(),String(c[ei]||"").trim()===""?NaN:+(+c[ei]).toFixed(k)];})
       .filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r[0])&&Number.isFinite(r[1]));
-  });
+  };
+  await put("frb:ebp",()=>ebpCol("ebp",4));
+  await put("frb:recprob",async()=>(await ebpCol("est_prob",4)).slice(-14));
+
+  /* v5.9: отчётность SEC — раз в сутки, не больше трёх попыток; день и число попыток — в meta.sec. Между запросами — прошлая копия. */
+  const secDay=iso(new Date()), secPrev=prevSnap&&prevSnap.responses&&prevSnap.responses["sec:capex"], secM=(prevSnap&&prevSnap.meta&&prevSnap.meta.sec)||{};
+  const secTry={day:secDay,n:secM.day===secDay&&Number.isInteger(secM.n)?secM.n:0};
+  if(!(secPrev&&secPrev.day===secDay)&&secTry.n<3){ secTry.n++; await put("sec:capex",()=>getSEC(secDay)); }
+  if(!R["sec:capex"]&&secPrev&&valid("sec:capex",secPrev)) R["sec:capex"]=secPrev;
 
   /* v5.6: всплеск покупок инсайдеров — одно обращение за прогон, условное по ETag */
   let insiderEtag=(prevSnap&&prevSnap.meta&&typeof prevSnap.meta.insider_etag==="string"&&prevSnap.meta.insider_etag)||"", insiderNew=null;
@@ -668,7 +722,7 @@ async function main(){
     ok:Object.keys(R).length, failed, stale_keys,
     meta:{symbols:NEWS_SYMBOLS,
       llm:ANTHROPIC_API_KEY?{model:JUDGE_MODEL,verdicts:(R["fh:newsVer"]||[]).length,judged_now:LLM_JUDGED}:null,
-      ...(insiderEtag?{insider_etag:insiderEtag}:{})},
+      sec:secTry,...(insiderEtag?{insider_etag:insiderEtag}:{})},
     responses:R}));
   console.log(`снимок: ${Object.keys(R).length} источников (fred свежих: ${fredFresh}), сбоев: ${failed.length}`);
   failed.forEach(f=>console.log("  ! "+f));
