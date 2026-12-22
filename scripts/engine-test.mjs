@@ -154,6 +154,55 @@ try {
       assert.ok(!/(^|[\s(])-\d/.test(r.text), "дефис перед числом на карточке");
     } else console.log("      (в снимке пока нет рядов карточки — проверены расчёт без неё, ИИ и уведомитель)");
   });
+  await test("v5.9: «Экономика сейчас», «Деньги под ИИ» и «До переключения» — вне балла, доли и покрытия; ИИ видит, уведомитель нет", async () => {
+    /* снимок может быть ещё без новых ключей: ряды подставляются из фикстур на время проверки */
+    const EC = JSON.parse(readFileSync("scripts/fixtures/econ-2026-12-22.json", "utf-8"));
+    const r = await page.evaluate(async (EX, ec) => {
+      const pick = () => { const d = state.decision; return JSON.stringify({ comp: d.composite, lead: d.lead, coin: d.coin, pct: d.pct, rung: d.rung, raw: d.raw, regime: d.regime, tail: d.tail, cover: d.coverage, mem: d.memory,
+        bd: state.breakdown && state.breakdown.total, tiles: state.tiles, strip: document.getElementById("actionStrip").innerHTML }); };
+      const ids = ["econ", "ai_cash"], inds = ids.map(id => IND.find(i => i.id === id)), before = pick();
+      const saved = Object.fromEntries(ids.map(id => [id, state.data[id]])), R = SNAP.responses, had = Object.fromEntries(["frb:recprob", "sec:capex"].map(k => [k, R[k]])), fc = {};
+      for (const k in ec.fred) { fc[k] = FREDCACHE[k]; FREDCACHE[k] = { obs: ec.fred[k].map(([d, v]) => ({ d: new Date(d + "T00:00:00Z"), v })), ts: Date.now() }; }
+      R["frb:recprob"] = ec.prob; R["sec:capex"] = { day: "2026-12-22", q: [{ q: "2025Q3", end: "2025-09-30", c: 105.8, o: 167.1 }, { q: "2026Q2", end: "2026-06-30", c: 181.5, o: 186.4 }, { q: "2026Q3", end: "2026-09-30", c: 230.4, o: 198.6 }] };
+      for (const i of inds) await loadOne(i);
+      const txt = Object.fromEntries(ids.map(id => [id, document.getElementById("card_" + id).innerText]));
+      const rows = document.querySelectorAll("#card_econ tbody tr").length;
+      for (const k in fc) if (fc[k]) FREDCACHE[k] = fc[k]; else delete FREDCACHE[k];
+      compute(); const withCards = pick(), snap = buildSnapshot(), ext = new Function("return " + EX)();
+      const at = inds.map(i => IND.indexOf(i)); inds.forEach(i => IND.splice(IND.indexOf(i), 1)); ids.forEach(id => delete state.data[id]); compute(); const without = pick();
+      at.forEach((k, n) => IND.splice(k, 0, inds[n])); Object.assign(state.data, saved); for (const k in had) if (had[k] === undefined) delete R[k]; else R[k] = had[k];
+      for (const i of inds) await loadOne(i); compute();
+      const w = state.switch, base = aggregate({}).composite;
+      const step = w && w.edges.map(e => { const i = IND.find(x => x.id === e.id), x = state.data[e.id], z = i.zone(e.at + (e.at > x.x || (e.at === x.x && i.zone(e.at - i.edge.mv * 1e-6, x.c || {}) === x.zi) ? 1 : -1) * i.edge.mv * 1e-6, x.c || {}); return Math.abs(aggregate({ [e.id]: i.zones[z].s }).composite - base - e.ds); });
+      return { before, withCards, without, after: pick(), flags: inds.map(i => [i.info, i.notify]), ai: ids.map(id => (snap.indicators.find(i => i.name === IND.find(x => x.id === id).name) || {}).type), aiRows: (snap.indicators.find(i => i.name === "Экономика сейчас") || {}).rows,
+        toSwitch: !!snap.to_switch, ext: ext.indicators.map(i => i.id), txt, rows, step, top: document.querySelectorAll("#vSwitch table")[0] ? document.querySelectorAll("#vSwitch table")[0].querySelectorAll("tbody tr").length : 0,
+        scen: w && w.scen, cur: state.decision.rung, ok: !state.decision.override && !state.decision.noData, order: document.getElementById("verdictBox").nextElementSibling.id,
+        zones: IND.filter(i => !i.info && state.data[i.id]).every(i => i.zone(state.data[i.id].x, state.data[i.id].c || {}) === state.data[i.id].zi) };
+    }, PAGE_EXTRACTOR, EC);
+    assert.equal(r.withCards, r.before, "с новыми карточками решение другое"); assert.equal(r.without, r.before, "без новых карточек решение другое"); assert.equal(r.after, r.before);
+    assert.deepEqual(r.flags, [[true, false], [true, false]]); assert.deepEqual(r.ai, ["info", "info"], "в ИИ-снимке");
+    assert.ok(!r.ext.includes("econ") && !r.ext.includes("ai_cash"), "уведомитель не должен видеть карточки");
+    assert.match(r.txt.econ, /^Рост умеренный, замедляется · инфляция ускоряется · найм слабый, увольнений нет · вероятность рецессии 17% — обычный уровень/);
+    assert.equal(r.rows, 11); assert.ok(r.aiRows.length === 11 && /^ВВП, оценка GDPNow: 1,5%, было 3,3% прошлый кв\., данные за IV кв\. 2026$/.test(r.aiRows[0]), r.aiRows[0]);
+    assert.match(r.txt.ai_cash, /116\s*%[\s\S]*III кв\. 2026: капекс 230, поток 199 млрд \$ · квартал назад 97% · год назад 63%/);
+    assert.equal(r.order, "blocksTop", "«Экономика сейчас» — сразу под вердиктом");
+    assert.ok(r.zones, "зона карточки не равна zone(x)");
+    if (r.ok) { assert.ok(r.toSwitch && r.top === 8 && r.step.every(x => x < 1e-9), "пороги: восемь ближайших, сдвиг — разница агрегаций");
+      if (r.cur === 2) assert.ok(r.scen.length === 5 && r.scen.every(s => [0, 50, 100].includes(s.pct))); else assert.equal(r.scen, null); }
+  });
+  await test("v5.9: риск падения не зависит от поправки паники; поправка входит в общий балл", async () => {
+    const r = await page.evaluate(() => {
+      const keep = [state.vix, state.vixTerm], rec = () => ({ c: state.decision.composite, p: state.decision.tail && state.decision.tail.p, pts: state.panicPts, idx: document.querySelector("#idx_spx td:last-child").textContent, small: document.getElementById("vTailHist").textContent });
+      state.vix = 18; state.vixTerm = 0.9; compute(); const calm = rec();
+      state.vix = 36; state.vixTerm = 1.2; compute(); const panic = rec();
+      [state.vix, state.vixTerm] = keep; compute(); return { calm, panic, slow: state.slowScore };
+    });
+    if (r.calm.p == null) return;
+    const want = Math.round(15 * Math.max(0, Math.min(1, (r.slow - 5) / 10)) + 1e-9);
+    assert.equal(r.panic.pts, want); assert.ok(Math.abs(r.panic.c - r.calm.c - want) < 0.011, JSON.stringify(r));
+    assert.equal(r.panic.p, r.calm.p, "риск на плитке"); assert.equal(r.panic.idx, r.calm.idx, "риск в «Индексах»");
+    assert.match(r.calm.small, /^при балле \S+( −?\d+)? было \d+%$/); if (want) assert.match(r.panic.small, /без поправки паники/);
+  });
   await test("v5.4: новостные детекторы считают только отступления; заморозку дают только сработавшие", async () => {
     const r = await page.evaluate(() => {
       const last = id => (DETECTORS.find(d => d.id === id) || {}).last || {};

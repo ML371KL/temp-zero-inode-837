@@ -27,6 +27,13 @@ on:
       - "scripts/vixterm-test.mjs"
       - "scripts/panic-test.mjs"
       - "scripts/latch-test.mjs"
+      - "scripts/spx-test.mjs"
+      - "scripts/ust-test.mjs"
+      - "scripts/cot-test.mjs"
+      - "scripts/edges-test.mjs"
+      - "scripts/econ-test.mjs"
+      - "scripts/aicash-test.mjs"
+      - "scripts/radar-test.mjs"
       - "scripts/fixtures/**"
       - "scripts/fetch-snapshot.mjs"
       - ".github/workflows/site.yml"
@@ -127,6 +134,36 @@ jobs:
         # не меньше 3), сессии после последнего факта (срок 63), шаг удержания; память эпизода — cx памяти ступени.
         # Без сети.
         run: node scripts/latch-test.mjs
+
+      - name: Проверить ряд S&P и торговую сессию
+        # v5.9: ядро ⟦SPX-CORE⟧ из страницы и doneSessions сборщика: живая цена до 16:15 ET в ряд не входит, FRED — резерв,
+        # праздник 26.11 и воскресенье 31.05.2026 сессию не двигают. Без сети.
+        run: node scripts/spx-test.mjs
+
+      - name: Проверить доходности с treasury.gov
+        # v5.9: разбор CSV Минфина и слияние с FRED — функциями сборщика; декабрь 2026 по дням: пересмотра нет. Без сети.
+        run: node scripts/ust-test.mjs
+
+      - name: Проверить недельные точки CFTC
+        # v5.9: ⟦COT-CORE⟧ — два отчёта в неделю, одна точка на неделю, окно 170 недель. Без сети.
+        run: node scripts/cot-test.mjs
+
+      - name: Проверить пороги карточек и сценарии
+        # v5.9: переход через каждый объявленный порог (edge.at) меняет зону карточки, между порогами зона одна; сдвиги балла и
+        # сценарии «Что увело бы долю на 50%» — контроль 22.12.2026. Без сети.
+        run: node scripts/edges-test.mjs
+
+      - name: Проверить «Экономику сейчас»
+        # v5.9: ⟦ECON-CORE⟧ — строка вывода и таблица на рядах FRED 22.12.2026, границы правил, пропавшие ряды. Без сети.
+        run: node scripts/econ-test.mjs
+
+      - name: Проверить «Деньги под ИИ»
+        # v5.9: разбор отчётности SEC функциями сборщика и ⟦AICASH-CORE⟧ — III кв. 2026: 230,4 / 198,6 = 116%. Без сети.
+        run: node scripts/aicash-test.mjs
+
+      - name: Проверить радар ИИ вне корзины
+        # v5.9: ⟦RADAR-CORE⟧ — два факта про Nscale — одно событие, 0 пунктов. Без сети.
+        run: node scripts/radar-test.mjs
 
       - name: Проверить движок панели в настоящем Chrome
         # Движок живёт в браузере: страница поднимается целиком на текущем снимке и проверяется то,

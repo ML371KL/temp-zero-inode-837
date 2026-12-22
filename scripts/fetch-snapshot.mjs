@@ -72,8 +72,7 @@ const SERIES={SOFR:40,IORB:60,WALCL:90,WTREGEN:90,WRESBAL:90,
   v5.9: «Экономика сейчас» — GDPNow, недельный индекс WEI, реальные продажи, первичные заявки, CPI, базовый PCE, разрешения */
 /* v5.3: у новых рядов в снимке остаются только дата и значение (страница больше ничего не читает) —
    ≈40 КБ вместо ≈100 КБ в каждой сборке, а сборки коммитятся раз в 10–20 минут */
-const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRCCLACBS","DRSFRMACBS",
-  "GDPNOW","WEI","RRSFS","ICSA","CPIAUCSL","PCEPILFE","PERMIT"]);
+const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRCCLACBS","DRSFRMACBS","GDPNOW","WEI","RRSFS","ICSA","CPIAUCSL","PCEPILFE","PERMIT"]);
 const slimFred=(s,j)=>{ if(SLIM_FRED.has(s)&&j&&Array.isArray(j.observations))
   j.observations=j.observations.map(o=>({date:o.date,value:o.value})); return j; };
 /* v4.15: бесключевые источники справочного блока — CFTC (Socrata JSON, спекулятивная позиция в E-mini S&P,
