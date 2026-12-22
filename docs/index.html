@@ -284,7 +284,7 @@
 </head>
 <body>
 <header class="top w">
-  <div class="station"><b>Монитор рынка США</b><span class="num">v6.0.1 </span></div>
+  <div class="station"><b>Монитор рынка США</b><span class="num">v6.1.0 </span></div>
   <div class="stickybar" id="stickyBar"><i></i><span id="sbText"></span></div>
   <nav aria-label="Разделы"><a href="#econ">Экономика</a><a href="#risk">Риск</a><a href="#map">Карта</a><a href="#blocks">Мониторы</a><a href="#alarms">Тревоги</a><a href="#why">Решение</a></nav>
   <div class="right"><span id="updated" class="updated">загрузка…</span>
@@ -302,7 +302,7 @@
     <div class="say">
       <div id="actionStrip"><span class="as-eye">Доля акций</span><span class="as-pct">—</span></div>
       <p class="lead" id="lead"></p>
-      <div class="risk" title="Вероятность, что S&amp;P 500 в ближайшие 3 месяца закроется на 10% и более ниже сегодняшнего уровня: слева — модель по баллу, справа — как часто так бывало при таком же балле в 2000–2026. В среднем за всю историю — 17%. Поправка паники в расчёт риска не входит"><div class="regime" id="vWord">ЗАГРУЗКА…</div><p>риск, что S&amp;P упадёт на&nbsp;10%+ за&nbsp;3&nbsp;месяца</p><div class="odds"><span><b id="vTail">—</b>по модели</span><span><b id="vTailHist">—</b>по истории</span></div><small id="vTailNote" hidden>без поправки паники</small></div>
+      <div class="risk" title="Вероятность, что S&amp;P 500 в ближайшие 3 месяца закроется на 10% и более ниже сегодняшнего уровня: от меньшей до большей из трёх оценок — модель по баллу и как часто так бывало при таком же балле в 2000–2026 и в 2010–2026. В среднем за 2000–2026 — 17%. Поправка паники в расчёт риска не входит"><div class="regime" id="vWord">ЗАГРУЗКА…</div><p>риск, что S&amp;P упадёт на&nbsp;10%+ за&nbsp;3&nbsp;месяца</p><div class="odds"><span><b id="vTail">—</b><span id="vTailAvg"></span></span></div><small id="vTailNote" hidden>без поправки паники</small></div>
     </div>
     <div class="chart">
       <div class="cap"><h2 id="heroTitle">Общий балл</h2>
@@ -2671,7 +2671,10 @@ const IDX=[
 const tailOf=(x,score)=>1/(1+Math.exp(x.A+x.B*score));
 /* v5.9: сколько раз такое падение S&P было на деле — доля дней 2000–2026 в той же полосе балла: [нижняя граница, %, подпись] */
 const TAIL_HIST=[[-Infinity,49,"ниже −30"],[-30,34,"−30…−10"],[-10,16,"−10…0"],[0,14,"0…10"],[10,16,"10…20"],[20,5,"20…30"],[30,4,"от 30"]];
+const TAIL_2010=[19,12,15,17,20,7,5];           /* 2010–2026, те же полосы, что TAIL_HIST; ниже −30 — 42 дня, 6 эпизодов */
 const tailBand=score=>TAIL_HIST.filter(b=>score>=b[0]).pop();
+/* v6.1: риск первого экрана — от меньшей до большей из трёх оценок, %: модель, частота 2000–2026, частота 2010–2026 */
+const tailRange=(p,band)=>{const v=[Math.round(p*100),band[1],TAIL_2010[TAIL_HIST.indexOf(band)]]; return [Math.min(...v),Math.max(...v)];};
 /* ряд [{d,v}] по возрастанию даты → от максимума за 252 сессии и к 200-дневной, на дату asOf включительно */
 const trendOf=(s,asOf)=>{
   const w=(s||[]).filter(p=>p&&p.v>0&&(!asOf||p.d.toISOString().slice(0,10)<=asOf));
@@ -2686,7 +2689,7 @@ function indexRows(){
   return IDX.map(x=>({...x,st:trendOf(x.fund?(yix(x.fund)||[]).map(p=>({d:p.d,v:p.c})):spx,asOf)}));
 }
 function indicesCardHTML(){
-  return `<div class="c-name">Другие индексы<small>где каждый и каков его риск при том же балле</small></div><div><div class="tbl-scroll"><table class="idx-tab"><thead><tr><th></th><th title="от максимума за 52 недели (252 сессии)">от макс.</th><th title="к 200-дневной средней">к 200-дн.</th><th title="вероятность закрыться на 10%+ ниже текущего уровня в ближайшие 3 месяца — по общему баллу панели и истории индекса 2000–2026">риск −10%</th></tr></thead><tbody>${
+  return `<div class="c-name">Другие индексы<small>где каждый и каков его риск при том же балле</small></div><div><div class="tbl-scroll"><table class="idx-tab"><thead><tr><th></th><th title="от максимума за 52 недели (252 сессии)">от макс.</th><th title="к 200-дневной средней">к 200-дн.</th><th title="вероятность закрыться на 10%+ ниже текущего уровня в ближайшие 3 месяца — модель по общему баллу панели и истории индекса 2000–2026">риск −10%, модель</th></tr></thead><tbody>${
       IDX.map(x=>`<tr id="idx_${x.k}"><td title="${x.fund?"по фонду "+x.fund:"ряд карточки «S&amp;P 500 против 200-дневной»"}">${esc(x.n)}</td><td>···</td><td>···</td><td title="в среднем ${x.avg}% (2000–2026)">···</td></tr>`).join("")}</tbody></table></div>
     <div class="idx-flag" id="idxFlag" hidden></div>
     <div class="c-meta"><span class="obs">—</span><a href="https://finance.yahoo.com/quote/IWM/" target="_blank" rel="noopener">источник ↗</a></div></div>`;
@@ -4011,7 +4014,7 @@ function renderChange(BD){
   if(d!=null&&Math.abs(d)>=6) t="За день балл "+(d>0?"вырос":"упал")+" на "+Math.round(Math.abs(d));
   else if(w!=null) t=Math.abs(w)<3?"За неделю балл почти не изменился":"За неделю балл: "+sg(rows[1].c)+" → "+sg(dec.composite);
   let h=`<span class="q">Что изменилось</span><h3>${esc(t)}</h3><table class="kv c3">${head}<tr><td>Общий балл</td>${dc.map(v=>cell(v,1)).join("")}</tr><tr><td>S&amp;P 500</td>${pp.map(p=>cell(p&&e?(e.v/p.v-1)*100:null,1,"%")).join("")}</tr>`
-    +`<tr><td>Риск падения, п.п.</td>${rows.map(r=>cell(r&&r.p!=null&&dec.tail?(dec.tail.p-r.p)*100:null,0,"",true)).join("")}</tr><tr><td>Доля акций</td>${rows.map(r=>r==null||r.r==null?'<td class="soft">—</td>':r.r===dec.rung?'<td class="soft">та же</td>':`<td class="${dec.rung>r.r?"pos":"neg"}">${sg(PCT[dec.rung]-PCT[r.r])}</td>`).join("")}</tr></table>`;
+    +`<tr><td>Риск по модели, п.п.</td>${rows.map(r=>cell(r&&r.p!=null&&dec.tail?(dec.tail.p-r.p)*100:null,0,"",true)).join("")}</tr><tr><td>Доля акций</td>${rows.map(r=>r==null||r.r==null?'<td class="soft">—</td>':r.r===dec.rung?'<td class="soft">та же</td>':`<td class="${dec.rung>r.r?"pos":"neg"}">${sg(PCT[dec.rung]-PCT[r.r])}</td>`).join("")}</tr></table>`;
   if(BD&&pts.some(Boolean)){ const L=[]; BD.rows.forEach(r=>r.fams.forEach(f=>f.cards.forEach(i=>{const c=scoreOf(i,state.data[i.id])/2*100/f.cards.length/r.fams.length*r.w/BD.tw; L.push({n:(VEDGE[i.id]||VW[i.id][0]).replace(/, .*$/,""),v:pts.map(p=>p&&p[i.id]!=null?c-p[i.id]:null)});}))); const dw=pts.map(p=>p&&p.det).filter(Boolean).pop(); L.push({n:!state.detPts&&dw?"Тревоги, было "+sg(dw):"Тревоги",v:pts.map(p=>p?state.detPts-p.det:null)});
     const S=L.map(x=>({...x,m:Math.max(Math.abs(x.v[1]||0),Math.abs(x.v[0]||0)*1.5,Math.abs(x.v[2]||0)*.5)})).filter(x=>x.m>=.5).sort((a,b)=>b.m-a.m).slice(0,5), rest=pts.map((p,j)=>p&&dc[j]!=null?dc[j]-S.reduce((a,x)=>a+(x.v[j]||0),0):null);   /* до изменения балла — чтобы столбец сходился */
     if(rest.some(v=>v!=null&&Math.abs(v)>=.05)) S.push({n:"Остальное",v:rest});
@@ -4066,7 +4069,6 @@ function paintEcon(){
 }
 
 /* ---------- риск: частоты падений по полосам балла и итог лестницы — цифры разбора 22.12.2026 ---------- */
-const TAIL_2010=[19,12,15,17,20,7,5];           /* 2010–2026, те же полосы, что TAIL_HIST; ниже −30 — 42 дня, 6 эпизодов */
 const LADDER_FACTS=[["2000–2026","10,6","8,3","−23% против −55%"],["2010–2026","13,6","13,8","−19% против −34%"]];
 function renderRisk(){
   const el=$("calib10"), d=state.decision; if(!el||!d) return; const k=d.tail?TAIL_HIST.findIndex(b=>b[2]===d.tail.band):-1, H=v=>Math.round(v/55*140), pc=d.tail?Math.round(d.tail.p*100):null;
@@ -4341,8 +4343,11 @@ function compute(){
   $("vDet").textContent=typoMinus(state.tiles.det);
   $("vLead").textContent=typoMinus(state.tiles.lead);
   $("vCoin").textContent=typoMinus(state.tiles.coin);
-  $("vTail").textContent= tailP==null?"—":Math.round(tailP*100)+"%";
-  $("vTailHist").textContent= tailP==null?"—":band[1]+"%"; $("vTailNote").hidden= tailP==null||!state.panicPts;
+  /* v6.1: один диапазон вместо двух чисел. Точнее модели не вышло ничего (шесть других способов, пошагово 2005–2026), а сама она в 2015–2026
+     показывала в среднем 10,5% при 14,9% на деле. В дневник и сверку по-прежнему идёт число модели */
+  const tr=tailP==null?null:tailRange(tailP,band);
+  $("vTail").textContent= !tr?"—":(tr[0]===tr[1]?tr[0]:tr[0]+"–"+tr[1])+"%";
+  $("vTailAvg").textContent= !tr?"":"обычно "+Math.round(TAIL_BASE*100)+"%"; $("vTailNote").hidden= tailP==null||!state.panicPts;
   const ob=$("overrideBanner");
   if(override){ob.hidden=false;ob.textContent="Аварийный выключатель: совпали жёсткие сигналы «проверки кэшем» — защита независимо от суммы баллов.";}
   else ob.hidden=true;
