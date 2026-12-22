@@ -3809,12 +3809,12 @@ const vFam=(bid,f)=>VFAM[bid+"|"+f.key]||(VW[f.cards[0].id]||[shortName(f.cards[
 const VEDGE={hy:"HY-спред, б.п.",ig:"IG-спред, б.п.",spx:"S&P к 200-дневной",sloos:"Стандарты банков",netliq:"Чистая ликвидность",reserves:"Резервы, % ВВП",ratevol:"Волатильность ставок",payrolls:"Найм, тыс.",policy:"Путь ФРС, б.п.",claims:"Длящиеся заявки",goldreal:"Золото за 30 дней",oil:"Нефть к средней",jpy:"Иена за 30 дней",stagf:"Ожидания инфляции",real10:"Реальная ставка, б.п.",curve:"Кривая ставок, б.п.",sofr_iorb:"SOFR − IORB, б.п."};
 /* мониторы по темам: карточки балла — блоки движка, рядом то же по теме, но вне балла */
 const VGROUPS=[
+ {t:"Ставка на ИИ",d:"на чём держится этот рынок; в балл не входит",x:["ai_cash","ai_bet"]},
  {b:"credit",t:"Кредит",d:"здесь кризисы видны раньше всего",x:["credit_q","bdc_px","bizd"]},
  {b:"plumb",t:"Ликвидность",d:"хватает ли в системе долларов",x:["tga","flows"]},
  {b:"market",t:"Рынок акций",d:"тренд, страх, участники",x:["breadth","cor1m","cot_es","insider_surge"],idx:true},
  {b:"macro",t:"Занятость и ставки",d:"цикл экономики и ФРС",x:["tp10","quadrant","households"]},
- {b:"regime",t:"Доллар, валюты, сырьё",d:"откуда приходят внешние удары",x:[]},
- {t:"Ставка на ИИ",d:"на чём держится этот рынок; в балл не входит",x:["ai_cash","ai_bet"]}];
+ {b:"regime",t:"Доллар, валюты, сырьё",d:"откуда приходят внешние удары",x:[]}];
 const sg=(v,d=0)=>{const r=+(+v).toFixed(d); return r===0?hhNum(0,d):hhSig(r,d);};           /* −1,7 · +4 · 0 */
 const isoD=s=>new Date(s+"T00:00:00Z");
 const dShort=d=>d.getUTCDate()+" "+HH_MON[d.getUTCMonth()];
