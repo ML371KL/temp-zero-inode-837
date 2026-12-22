@@ -1453,6 +1453,29 @@ const yrows=k=>{const r=SNAP&&SNAP.responses&&SNAP.responses[k];
 const ypx=sym=>yrows("ypx:"+sym);
 /* v5.1: ~300 сессий закрытий индексных фондов (yix:SYM, та же форма) — справочный блок «Индексы» */
 const yix=sym=>yrows("yix:"+sym);
+/* v5.9: S&P 500 — ^GSPC из Yahoo (yix:GSPC, сборщик кладёт только завершённые сессии): закрытие видно в вечер сессии, а
+   FRED SP500 отстаёт до двух сессий и остаётся резервом — если ключа нет или его ряд старше. Дата точки — полночь UTC,
+   как у FRED: на ней стоит вся арифметика «28 дней назад». Торговая сессия данных — дата последнего закрытия S&P: у VIX
+   есть значения в праздники, у HY — ещё и в последний день месяца, даже в выходной, и раньше они сдвигали сессию (≈10 раз
+   в год: 26.11 и 31.05.2026). Без S&P — самая поздняя из прочих дат. Ядро исполняет scripts/spx-test.mjs. */
+/* ⟦SPX-CORE⟧ */
+const spxFrom=(yh,fr)=>{
+  const f=fr&&fr.length?fr:null;
+  if(!yh||yh.length<260) return f?{rows:f,src:"FRED"}:null;
+  const y=yh.map(p=>({d:new Date(p.d.toISOString().slice(0,10)+"T00:00:00Z"),v:+p.c.toFixed(2)}));
+  return f&&+f[f.length-1].d>+y[y.length-1].d?{rows:f,src:"FRED"}:{rows:y,src:"Yahoo"};
+};
+const sessionOf=(spx,rest,today)=>{
+  const day=r=>r&&r.length?r[r.length-1].d.toISOString().slice(0,10):null;
+  return day(spx)||rest.map(day).filter(Boolean).sort().pop()||today;
+};
+/* ⟦/SPX-CORE⟧ */
+const spxNow=()=>spxFrom(yix("GSPC"),fredCached("SP500"));
+async function spxSeries(){
+  let err=null; try{ await fred("SP500"); }catch(e){ err=e; }
+  const r=spxNow(); if(!r) throw err||new Error("EMPTY");
+  return {...r,tag:SNAP&&r.src==="FRED"?" · FRED (резерв)":""};
+}
 /* перцентиль текущего значения в 2-летнем окне — контекст к абсолютным порогам */
 const pctOf=(s,v)=>{const w=s.slice(-520).map(p=>p.v);if(w.length<120)return null;
   return Math.round(w.filter(x=>x<v).length/w.length*100);};
@@ -1751,27 +1774,27 @@ addInd({id:"bizd",block:"credit",name:"BIZD — «живой ABX» частно�
 /* ---------- III · РЫНОК (20) ---------- */
 addInd({id:"spx",block:"market",family:"spx",name:"S&P 500 против 200-дневной",unit:"",
  zones:[{l:">+12% растяжение",s:1},{l:"0…+12, растёт",s:2},{l:">200д, плоская",s:1},{l:"до −5% ниже",s:-1},{l:"<−5% ниже",s:-2}],
- link:"https://fred.stlouisfed.org/series/SP500",
+ link:"https://finance.yahoo.com/quote/%5EGSPC/history/",
  async load(){
-   const s=await fred("SP500"); const v=last(s).v;
+   const {rows:s,tag}=await spxSeries(); const v=last(s).v;
    const sma=n=>s.slice(-n).reduce((a,p)=>a+p.v,0)/Math.min(n,s.length);
    const win=s.slice(-210,-10);
    const s200=sma(200), s200p=win.reduce((a,p)=>a+p.v,0)/Math.max(win.length,1);
    const dist=(v/s200-1)*100, rising=s200>s200p;
    state.spx20=(v/agoDays(s,28).v-1)*100;
    const zi= dist>12?0: dist>0?(rising?1:2): dist>-5?3:4;
-   return {value:fmt(v,0),delta:sign(dist)+fmt(dist,1)+"% к 200д ("+(rising?"растёт":"плоская")+")",
+   return {value:fmt(v,0),delta:sign(dist)+fmt(dist,1)+"% к 200д ("+(rising?"растёт":"плоская")+")"+tag,
      note:dist>12?"Растяжение >12% над 200-дневной исторически даёт слабые форвардные доходности — тренд цел, но платить за вход дорого.":"Тренд-фильтр: не спорить с наклоном 200-дневной.",
      zi,date:last(s).d,series:s.slice(-120)};
  }});
 
 addInd({id:"spx_mom",block:"market",family:"spx",name:"Импульс S&P 500 (Δ~20 торг. дней)",unit:"%",
  zones:[{l:">+3",s:1},{l:"±3",s:0},{l:"−7…−3",s:-1},{l:"<−7",s:-2}],
- link:"https://fred.stlouisfed.org/series/SP500",
+ link:"https://finance.yahoo.com/quote/%5EGSPC/history/",
  async load(){
-   const s=await fred("SP500"); const chg=(last(s).v/agoDays(s,28).v-1)*100;
+   const {rows:s,tag}=await spxSeries(); const chg=(last(s).v/agoDays(s,28).v-1)*100;
    const zi= chg>3?0: chg>-3?1: chg>-7?2:3;
-   return {value:sign(chg)+fmt(chg,1),delta:"",note:"Быстрые −7% в этом цикле = гамма-ускорение вниз, а не «скидка».",zi,date:last(s).d};
+   return {value:sign(chg)+fmt(chg,1),delta:tag.replace(" · ",""),note:"Быстрые −7% в этом цикле = гамма-ускорение вниз, а не «скидка».",zi,date:last(s).d};
  }});
 
 addInd({id:"vix",block:"market",name:"VIX: изменение за 30 дн.",unit:"",
@@ -2609,7 +2632,7 @@ const BLOCKS={
    отвергнуты. Здесь только справка: где каждый индекс относительно максимума и 200-дневной и каков его риск
    падения на 10%+ за 3 мес. при ТОМ ЖЕ общем балле. Логит по баллу подогнан на каждом индексе отдельно
    (равновзвешенный — с 10.2003 по RSP); строка S&P — та же модель, что карточка риска в вердикте.
-   Строка S&P — FRED SP500 (тот же ряд, что карточка тренда), остальные — закрытия фондов DIA/QQQ/IWM/RSP
+   Строка S&P — тот же ряд, что карточка тренда (^GSPC, резерв — FRED), остальные — закрытия фондов DIA/QQQ/IWM/RSP
    без поправки на дивиденды (так ближе к цене индекса: IWM к 200-дн. −0,48% при Russell −0,53%,
    с поправкой −0,10%) на ту же дату, что строка S&P. «Узкий рынок»: S&P в пределах 2% от максимума за
    252 сессии и Russell 2000 ниже 200-дневной — 26 эпизодов с 1988 года, падение S&P на 10%+ за 3 мес.
@@ -2633,13 +2656,13 @@ const trendOf=(s,asOf)=>{
 const narrowOf=(spx,iwm)=> spx&&iwm&&spx.fromHi!=null? (spx.fromHi>=-2&&iwm.to200<0) : null;
 /* ⟦/INDICES-CORE⟧ */
 function indexRows(){
-  const spx=fredCached("SP500"), asOf=spx&&spx.length?iso(last(spx).d):null;
+  const spx=(spxNow()||{}).rows, asOf=spx&&spx.length?iso(last(spx).d):null;
   return IDX.map(x=>({...x,st:trendOf(x.fund?(yix(x.fund)||[]).map(p=>({d:p.d,v:p.c})):spx,asOf)}));
 }
 function indicesCardHTML(){
   return `<div class="c-top"><div class="c-name">Тренд и риск падения по индексам</div>${scoreBadge(null,true)}</div>
     <table class="idx-tab"><thead><tr><th></th><th title="от максимума за 52 недели (252 сессии)">от макс.</th><th title="к 200-дневной средней">к 200-дн.</th><th title="вероятность закрыться на 10%+ ниже текущего уровня в ближайшие 3 месяца — по общему баллу панели и истории индекса 2000–2026">риск −10%</th></tr></thead><tbody>${
-      IDX.map(x=>`<tr id="idx_${x.k}"><td title="${x.fund?"по фонду "+x.fund:"FRED SP500 — ряд карточки «S&amp;P 500 против 200-дневной»"}">${esc(x.n)}</td><td>···</td><td>···</td><td title="в среднем ${x.avg}% (2000–2026)">···</td></tr>`).join("")}</tbody></table>
+      IDX.map(x=>`<tr id="idx_${x.k}"><td title="${x.fund?"по фонду "+x.fund:"ряд карточки «S&amp;P 500 против 200-дневной»"}">${esc(x.n)}</td><td>···</td><td>···</td><td title="в среднем ${x.avg}% (2000–2026)">···</td></tr>`).join("")}</tbody></table>
     <div class="idx-flag" id="idxFlag" hidden></div>
     <div class="c-meta"><span class="obs">—</span><span class="c-prov"><span class="c-kind" title="не входит в композит">справочно</span><a href="https://finance.yahoo.com/quote/IWM/" target="_blank" rel="noopener">источник ↗</a></span></div>`;
 }
@@ -3417,7 +3440,7 @@ function prevRungMemory(){
   try{ return ok(JSON.parse(localStorage.getItem("razlom26.rung.v2")||"null")); }catch(e){ return null; }
 }
 /* торговая сессия данных — та же, что у машины ступеней: подтверждение ждёт новых рыночных данных */
-function dataAsOfNow(){let m=null;["SP500","VIXCLS","BAMLH0A0HYM2"].forEach(k=>{const s=fredCached(k);if(s&&s.length){const d=iso(last(s).d);if(!m||d>m)m=d;}});return m||etToday();}
+function dataAsOfNow(){return sessionOf((spxNow()||{}).rows,[fredCached("VIXCLS"),fredCached("BAMLH0A0HYM2")],etToday());}
 /* ⟦PANIC-CORE⟧ */
 /* v5.7.0: «Паника при здоровой экономике». Медленный балл — та же семейная агрегация, что в compute() и aggregate(),
    только по медленным карточкам: ликвидность без волы ставок, кредит без импульса HY, макро; блоки «Рынок» и
@@ -4132,7 +4155,7 @@ function compute(){
   {
     const el=$("journalWrap");
     const D=(state.ledger&&Array.isArray(state.ledger.diary))?state.ledger.diary:[];
-    const spx=fredCached("SP500");
+    const spx=(spxNow()||{}).rows;
     if(el){
       if(!D.length){ el.innerHTML='<h3>Дневник решений</h3><p>Дневник ведётся на сервере: одна запись на торговую сессию (режим, доля, риск просадки, S&amp;P). Записи появятся после первых прогонов.</p>'; }
       else{

@@ -153,7 +153,8 @@ test("сборщик: соседние ключи проверяются как 
 test("сборщик: фонды DIA, QQQ, IWM, RSP под ключами yix, подложка — 3 сут.", () => {
   assert.match(collector, /for\(const s of \["DIA","QQQ","IWM","RSP"\]\)\{[\s\S]{0,120}put\("yix:"\+s,/);
   assert.match(collector, /\(k\.startsWith\("ypx:"\)\|\|k\.startsWith\("yix:"\)\)\?3\*86400e3:/);
-  assert.doesNotMatch(collector, /"(\^GSPC|\^DJI|\^NDX|\^RUT|\^SPXEW)"/, "котировки самих индексов в публичный снимок не идут");
+  /* v5.9: S&P 500 (^GSPC) разрешён — он и так лежал в снимке рядом FRED; остальные индексы — по-прежнему фондами */
+  assert.doesNotMatch(collector, /"(\^DJI|\^NDX|\^RUT|\^SPXEW)"/, "котировки самих индексов в публичный снимок не идут");
 });
 
 /* ---- v5.8.2: пустая последняя свеча Yahoo (closesOf исполняется из исходника сборщика) ---- */

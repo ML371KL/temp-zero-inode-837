@@ -587,7 +587,8 @@ const PAGE_EXTRACTOR = `(() => {
   } catch (e) { out.providers = null; }
   // Закрытия S&P для дневника вердиктов: берём у страницы, а не качаем заново.
   try {
-    const s = (typeof fredCached === "function" && fredCached("SP500")) || ((state.data || {}).spx || {}).series || [];
+    // v5.9: тот же ряд, что у карточки тренда (^GSPC, только завершённые сессии; резерв — FRED)
+    const s = (typeof spxNow === "function" && (spxNow() || {}).rows) || (typeof fredCached === "function" && fredCached("SP500")) || ((state.data || {}).spx || {}).series || [];
     out.spx_points = s.slice(-15).map(p => ({ d: new Date(p.d ?? p.t).toISOString().slice(0, 10), v: Number(p.v) }));
   } catch (e) { out.spx_points = []; }
   // v5.1: закрытия индексных фондов для дневника — из того же снимка, на котором посчитана страница.
@@ -907,10 +908,23 @@ function closeOn(points, day) {
   }
   return best ? best.v : null;
 }
-const snapshotSpx = (snap) =>
+// Ряды S&P из снимка, как их выбирает страница (⟦SPX-CORE⟧): ^GSPC (v5.9, сборщик кладёт только завершённые сессии),
+// резерв — FRED, если ключа нет или его ряд старше.
+const snapshotYahooSpx = (snap) => {
+  const rows = snap?.responses?.["yix:GSPC"];
+  return (Array.isArray(rows) ? rows : [])
+    .filter((r) => Array.isArray(r) && finite(r[0]) && r[0] > 0 && finite(r[1]) && r[1] > 0)
+    .map((r) => ({ d: new Date(r[0] * 1000).toISOString().slice(0, 10), v: round(r[1], 2) }));
+};
+const snapshotFredSpx = (snap) =>
   (snap?.responses?.["fred:SP500"]?.observations || [])
     .map((o) => ({ d: String(o?.date || ""), v: Number(o?.value) }))
     .filter((p) => isDay(p.d) && finite(p.v));
+const snapshotSpx = (snap) => {
+  const y = snapshotYahooSpx(snap), f = snapshotFredSpx(snap);
+  const end = (s) => s.reduce((m, p) => (p.d > m ? p.d : m), "");
+  return y.length && end(y) >= end(f) ? y : f;
+};
 
 // v5.1: закрытия индексных фондов рядом с S&P — живая проверка детектора капекса по индексам.
 // Короткие поля по образцу spx; строка без них (старые записи, сбой источника) читается как раньше,

@@ -372,7 +372,8 @@ try {
     };
     let day = new Date(state.decision.dataAsOf + "T00:00:00Z");
     window.nextSession = () => { day = new Date(day.getTime() + 864e5);
-      for (const k of ["SP500", "VIXCLS", "BAMLH0A0HYM2"]) { const s = FREDCACHE[k].obs; s.push({ d: new Date(day), v: s[s.length - 1].v }); } };
+      for (const k of ["SP500", "VIXCLS", "BAMLH0A0HYM2"]) { const s = FREDCACHE[k].obs; s.push({ d: new Date(day), v: s[s.length - 1].v }); }
+      const y = SNAP.responses["yix:GSPC"]; if (y) y.push([(day.getTime() + 14.5 * 36e5) / 1000, y[y.length - 1][1], y[y.length - 1][2]]); };   // v5.9: сессия — дата S&P
     window.run = target => { force(target); compute(); const d = state.decision; window.__RUNG_WRITER.memory = d.memory;
       return { c: d.composite, rung: d.rung, pend: d.pend, src: d.source }; };
   });

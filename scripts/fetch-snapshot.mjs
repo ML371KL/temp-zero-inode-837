@@ -183,6 +183,19 @@ function closesOf(r){
   return out;
 }
 
+/* v5.9: завершённые сессии ряда свечей — для S&P 500 (^GSPC, ключ yix:GSPC), который идёт в балл. Свеча текущего дня до
+   16:15 по Нью-Йорку — живая цена: в снимок она не попадает, и всё, что читает ключ (страница, уведомитель, дневник),
+   получает только закрытия. 15 минут — на расчёт закрытия; если Yahoo уточнит его позже, следующая сборка возьмёт
+   уточнённое. Две свечи одного дня — остаётся последняя. */
+const etClock=ms=>{const p={};new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
+  .formatToParts(new Date(ms)).forEach(x=>{p[x.type]=x.value;}); return {day:p.year+"-"+p.month+"-"+p.day,min:(+p.hour)*60+(+p.minute)};};
+function doneSessions(rows,nowMs){
+  const et=etClock(nowMs), by=new Map();
+  for(const r of rows){ const d=new Date(r[0]*1000).toISOString().slice(0,10);
+    if(d<et.day||(d===et.day&&et.min>=16*60+15)) by.set(d,r); }
+  return [...by.values()];
+}
+
 /* v5.6: сигнал «всплеск покупок инсайдеров» из панели 840 (SEC Form 4). Файл data/stats.json публикуется раз в сутки
    (~33 КБ, из них нужно поле breadth); в снимок кладётся только оно и в сжатом виде: asOf (последний ПОЛНЫЙ месяц),
    z, surge, thr и история [{m,z,p?}] за ~60 месяцев — p:1 помечает неполный текущий месяц. Страница читает ключ
@@ -442,8 +455,9 @@ async function main(){
   }
   /* ── v5.1: справочный блок «Индексы» (вне балла) — дневные закрытия индексных фондов за ~300 сессий:
      от 52-недельного максимума и к 200-дневной. Dow — DIA, Nasdaq-100 — QQQ, Russell 2000 — IWM,
-     равновзвешенный S&P — RSP; строку S&P страница считает по FRED SP500, как карточку тренда.
-     Котировки самих индексов в публичный снимок не кладём. */
+     равновзвешенный S&P — RSP. Котировки самих индексов в публичный снимок не кладём — кроме S&P 500: он и так лежал
+     там рядом FRED. v5.9: S&P — ^GSPC (yix:GSPC), закрытие в вечер сессии; FRED SP500 приходит через 17–95 часов и
+     остаётся резервом. На 2 511 днях ряды расходятся больше чем на 0,01% дважды. */
   for(const s of ["DIA","QQQ","IWM","RSP"]){
     await sleep(300+Math.random()*500);
     await put("yix:"+s,async()=>{
@@ -452,6 +466,11 @@ async function main(){
       return out.slice(-300);
     });
   }
+  await put("yix:GSPC",async()=>{
+    const out=doneSessions(closesOf(await yahooChart("^GSPC","2y","1d")),Date.now());
+    if(out.length<260) throw new Error("мало точек ("+out.length+")");
+    return out.slice(-300);
+  });
 
   /* ── серверный LLM-судья кандидатов ──
      fh:newsVer: [заголовок, "fact"|"opinion"|"unverified", tсуда, subject, type, driver]; старые записи
