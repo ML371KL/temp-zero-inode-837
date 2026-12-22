@@ -1538,11 +1538,17 @@ function agoDays(s,days){
 const IND=[];
 const state={data:{},history:[],news:{capex:[],bdcHard:[],bdcSoft:[]},newsAt:null,detPts:0};
 function addInd(o){IND.push(o);}
-/* zones: [{l:подпись, s:балл}]; load() возвращает zi — индекс активной зоны */
+/* zones: [{l:подпись, s:балл}]; load() возвращает zi — индекс активной зоны.
+   v5.9: у карточек с баллом зону выбирает zone(x,c): x — измеритель, c — условия (рынок цел, окно косметики…); load()
+   возвращает x и c. edge — для таблицы «До переключения»: n — имя, at — пороги x (переход через каждый меняет зону: проверяет
+   scripts/edges-test.mjs), mv — обычный месячный ход x (медиана |Δ за 30 дней| за 2010–2026; у SLOOS и SRF — среднее: их
+   медиана — ноль), d/s/u — вид числа. Порог правится здесь же, в zone и at: отдельной таблицы порогов нет. */
 
 /* ---------- I · ВОДОПРОВОД (25) ---------- */
 addInd({id:"sofr_iorb",block:"plumb",family:"price",name:"SOFR − IORB (дефицит резервов)",unit:"б.п.",
  zones:[{l:"≤ −8 резервов в избытке",s:2},{l:"−8…−3",s:1},{l:"−3…+3 у потолка коридора",s:0},{l:"+3…+10 резервы дороги",s:-1},{l:"> +10 дефицит",s:-2}],
+ edge:{n:"SOFR − IORB, среднее за 3 дня, б.п.",at:[-8,-3,3,10],mv:1.3,d:1},
+ zone:x=>x<=-8?0:x<=-3?1:x<=3?2:x<=10?3:4,
  link:"https://www.newyorkfed.org/markets/reference-rates",
  async load(){
    let sofr;
@@ -1564,14 +1570,16 @@ addInd({id:"sofr_iorb",block:"plumb",family:"price",name:"SOFR − IORB (деф�
       уже на уровне IORB или выше, — ровно признак нехватки резервов (VI–VIII.2019, X–XII.2025); а «<0 → +2»
       не отличала −3 от −10. Однодневный балл к тому же дёргался у нуля — моды распределения 2026 года.
       Бэктест 2018–2026 нейтрален (ΔSharpe −0,003), правка — ради экономической корректности. */
-   const zi= sp3<=-8?0: sp3<=-3?1: sp3<=3?2: sp3<=10?3:4;
+   const zi=this.zone(sp3);
    return {value:fmt(sp,1),delta:"ср₃ "+fmt(sp3,1)+" · SOFR "+fmt(last(sofr).v)+"% / IORB "+fmt(last(iorb).v)+"%",
-     note:"SOFR у потолка коридора или выше IORB = резервы дороги, водопровод под давлением.",zi,date:last(sofr).d,
+     note:"SOFR у потолка коридора или выше IORB = резервы дороги, водопровод под давлением.",zi,x:sp3,date:last(sofr).d,
      series:sofr.slice(-30).map(p=>({d:p.d,v:spOf(p)})).filter(p=>p.v!=null)};
  }});
 
 addInd({id:"netliq",block:"plumb",family:"qty",lead:true,staleDays:12,name:"Чистая ликвидность ФРС (баланс − TGA − RRP), Δ13 нед.",unit:"",
  zones:[{l:">+1,5%",s:2},{l:"0…+1,5",s:1},{l:"−1,5…0",s:0},{l:"−4…−1,5",s:-1},{l:"<−4",s:-2}],
+ edge:{n:"Чистая ликвидность за 13 недель",at:[-4,-1.5,0,1.5],mv:1.9,d:1,s:1,u:"%"},
+ zone:x=>x>1.5?0:x>0?1:x>-1.5?2:x>-4?3:4,
  link:"https://fred.stlouisfed.org/series/WALCL",
  async load(){
    const w=await fred("WALCL");
@@ -1588,13 +1596,15 @@ addInd({id:"netliq",block:"plumb",family:"qty",lead:true,staleDays:12,name:"Чи
    }
    if(rows.length<5) throw new Error("EMPTY");
    const l=last(rows),prev=agoDays(rows,91),chg=(l.v/prev.v-1)*100;
-   const zi= chg>1.5?0: chg>0?1: chg>-1.5?2: chg>-4?3:4;
+   const zi=this.zone(chg);
    return {value:fmt(l.v,2)+" трлн $",delta:sign(chg)+fmt(chg,1)+"% за ~13 нед.",
-     note:"Растущая касса Минфина при пустом RRP выкачивает резервы напрямую.",zi,date:l.d,series:rows.slice(-50)};
+     note:"Растущая касса Минфина при пустом RRP выкачивает резервы напрямую.",zi,x:chg,date:l.d,series:rows.slice(-50)};
  }});
 
 addInd({id:"reserves",block:"plumb",family:"qty",staleDays:12,name:"Банковские резервы, % ВВП",unit:"%",
  zones:[{l:">11 комфорт",s:2},{l:"10–11 достаточно",s:1},{l:"9,5–10 переход",s:0},{l:"9–9,5 тонко",s:-1},{l:"<9 дефицит",s:-2}],
+ edge:{n:"Банковские резервы, % ВВП",at:[9,9.5,10,11],mv:0.32,d:2},
+ zone:x=>x>11?0:x>10?1:x>9.5?2:x>9?3:4,
  link:"https://fred.stlouisfed.org/series/WRESBAL",
  async load(){
    const s=await fred("WRESBAL"); const bn=bnOf("WRESBAL",last(s).v); /* $млрд */
@@ -1604,11 +1614,11 @@ addInd({id:"reserves",block:"plumb",family:"qty",staleDays:12,name:"Банков
    const v=bn/gdp*100;
    /* v4.8: переходная зона 9,5–10 → 0 — раньше на отметке 10,0% балл прыгал сразу +1→−1,
       хотя точная граница «достаточности» резервов не известна никому, включая ФРС */
-   const zi= v>11?0: v>10?1: v>9.5?2: v>9?3:4;
+   const zi=this.zone(v);
    return {value:fmt(v,1),degraded,
      delta:fmt(bn/1000,2)+" трлн $ · ВВП "+fmt(gdp/1000,1)+" трлн"+(degraded?" (встроенная оценка)":""),
      note:"Нормировка на ВВП вместо статичных долларов. Репо-стресс 2019-го случился при ~7% ВВП, но потребность в резервах с тех пор выросла (SRB-нормативы, базис-трейд, дилерские балансы) — современные оценки сдвигают комфортную зону к ~10–11%; ниже 9% — территория 2019-го с поправкой на рост системы.",
-     zi,date:last(s).d,series:s.slice(-60).map(p=>({d:p.d,v:bnOf("WRESBAL",p.v)/1000}))};
+     zi,x:v,date:last(s).d,series:s.slice(-60).map(p=>({d:p.d,v:bnOf("WRESBAL",p.v)/1000}))};
  }});
 
 /* v5.0: TGA вне балла. Нейтральная полоса ±25 млрд не отделяла налоговый календарь от сигнала (типичный
@@ -1630,28 +1640,34 @@ addInd({id:"tga",block:"plumb",info:true,name:"Касса Минфина (TGA), 
 
 addInd({id:"rrp",block:"plumb",family:"qty",name:"Обратное репо (RRP): остаток буфера",unit:"$ млрд",
  zones:[{l:">300 буфер",s:1},{l:"50–300",s:0},{l:"<50 нет буфера",s:0}],
+ edge:{n:"Обратное репо, $ млрд",at:[50,300],mv:10,d:0},
+ zone:x=>x>300?0:x>50?1:2,
  link:"https://www.newyorkfed.org/markets/desk-operations/reverse-repo",
  async load(){
    const sh=await getShared("rrp",loadRRPseries,"nyfed"), s=sh.rows; const v=last(s).v; /* $млрд */
-   const zi= v>300?0: v>50?1:2;
+   const zi=this.zone(v);
    return {value:fmt(v,0),delta:last(s).d.toISOString().slice(0,10)+" · "+sh.src,
      note:"Пустой буфер — структурный факт этого цикла (нейтраль): его ПОСЛЕДСТВИЯ ловят SOFR−IORB и SRF. Буфер >$300 млрд — плюс к запасу прочности.",
-     zi,date:last(s).d,series:s.slice(-90)};
+     zi,x:v,date:last(s).d,series:s.slice(-90)};
  }});
 
 addInd({id:"nfci",block:"plumb",staleDays:14,name:"Финансовые условия (NFCI, ФРБ Чикаго)",unit:"",
  zones:[{l:"<−0,3 мягко",s:1},{l:"−0,3…0",s:0},{l:"0…0,5 жёстко",s:-1},{l:">0,5 стресс",s:-2}],
+ edge:{n:"Финансовые условия (NFCI)",at:[-0.3,0,0.5],mv:0.029,d:2},
+ zone:x=>x<-0.3?0:x<=0?1:x<0.5?2:3,
  link:"https://www.chicagofed.org/research/data/nfci/current-data",
  async load(){
    const s=await fred("NFCI"); const v=last(s).v, chg=v-agoDays(s,60).v;
-   const zi= v<-0.3?0: v<=0?1: v<0.5?2:3;       /* v4.13.3: ровно 0 = историческая норма, как в note */
+   const zi=this.zone(v);       /* v4.13.3: ровно 0 = историческая норма, как в note */
    return {value:fmt(v,2),delta:sign(chg)+fmt(chg,2)+" за ~2 мес.",
      note:"Композит из 105 рядов (кредит, леверидж, риск): ноль = историческая норма, выше нуля — условия жёстче нормы. Агрегатный кросс-чек всего блока.",
-     zi,date:last(s).d,series:s.slice(-100)};
+     zi,x:v,date:last(s).d,series:s.slice(-100)};
  }});
 
 addInd({id:"srf",block:"plumb",family:"price",name:"Обращения к SRF (репо-окно ФРС)",unit:"$ млрд",
  zones:[{l:"≈0",s:1},{l:"1–25",s:0},{l:">25 конец периода",s:-1},{l:">25 устойчиво",s:-2}],
+ edge:{n:"Обращения к SRF, $ млрд",at:[1,25],mv:0.7,d:1},
+ zone:(x,c)=>x<1?0:x<25?1:(c.win&&c.days<2)?2:3,
  link:"https://www.newyorkfed.org/markets/desk-operations/repo",
  async load(){
    let byDate={},srcTag="";
@@ -1678,14 +1694,16 @@ addInd({id:"srf",block:"plumb",family:"price",name:"Обращения к SRF (�
    state.srfLast=l; state.srfMax3=Math.max(...dates.slice(-3).map(d=>byDate[d]));
    state.srfDays25=dates.slice(-3).filter(d=>byDate[d]>25).length;
    state.srfQtrEnd=calWindow(lastD);              /* v5.0: не только квартальный, но и месячный конец и середина месяца */
-   const zi= l<1?0: l<25?1: (state.srfQtrEnd&&state.srfDays25<2)?2:3;
+   const c={win:state.srfQtrEnd,days:state.srfDays25}, zi=this.zone(l,c);
    return {value:fmt(l,1),delta:lastD+(state.srfQtrEnd?" · конец периода":"")+(partial?" · сегодня пока только утренняя операция: "+fmt(partialAmt,1)+" млрд":"")+srcTag,
      note:zi===2?"Всплеск на границе квартала — обычно косметика дилерских балансов, а не системный стресс: штраф смягчён; устойчивость проверит следующий день.":"Банки берут экстренное репо, только когда рынок фондирования жмёт.",
-     zi,date:new Date(dates[dates.length-1]),series:dates.map(d=>({d:new Date(d),v:byDate[d]}))};
+     zi,x:l,c,date:new Date(dates[dates.length-1]),series:dates.map(d=>({d:new Date(d),v:byDate[d]}))};
  }});
 
 addInd({id:"ratevol",block:"plumb",family:"price",lead:true,name:"Волатильность ставок: реализованная 10л (MOVE-прокси)",unit:"б.п./дн.",
  zones:[{l:"<2,5 штиль-экстрим",s:0},{l:"2,5–4 штиль",s:1},{l:"4–7 норма",s:0},{l:"7–10 напряжение",s:-1},{l:">10 стресс",s:-2}],
+ edge:{n:"Волатильность 10-летки, б.п. в день",at:[2.5,4,7,10],mv:0.82,d:1},
+ zone:x=>x<2.5?0:x<4?1:x<7?2:x<10?3:4,
  link:"https://fred.stlouisfed.org/series/DGS10",
  async load(){
    const s=await fred("DGS10");
@@ -1694,58 +1712,66 @@ addInd({id:"ratevol",block:"plumb",family:"price",lead:true,name:"Волатил
    const w=diffs.slice(-20), m=w.reduce((a,x)=>a+x,0)/w.length;
    const sd=Math.sqrt(w.reduce((a,x)=>a+(x-m)*(x-m),0)/w.length);
    state.rateVol=sd;
-   const zi= sd<2.5?0: sd<4?1: sd<7?2: sd<10?3:4;
+   const zi=this.zone(sd);
    const hist=[]; for(let i=20;i<diffs.length;i++){const ww=diffs.slice(i-20,i);const mm=ww.reduce((a,x)=>a+x,0)/20;hist.push({d:s[i+1].d,v:Math.sqrt(ww.reduce((a,x)=>a+(x-mm)*(x-mm),0)/20)});}
    return {value:fmt(sd,1),delta:"σ дневных изменений DGS10 за 20 дн.",
      note:(sd<2.5?"Экстремальный штиль ставок = максимальное плечо базис-трейда уже набрано, пружина сжата — плюса не даём. ":"")+"Прокси MOVE из бесплатных данных: рычаг базис-трейда ($1,8 трлн репо) чувствителен именно к воле ставок — она обычно ломается за 2–3 недели до кредитных спредов.",
-     zi,date:last(s).d,series:hist.slice(-100)};
+     zi,x:sd,date:last(s).d,series:hist.slice(-100)};
  }});
 
 /* ---------- II · КРЕДИТ (25) ---------- */
 addInd({id:"hy",block:"credit",family:"hy",name:"HY-спред (ICE BofA OAS)",unit:"б.п.",
  zones:[{l:"<300",s:2},{l:"300–350",s:1},{l:"350–450",s:-1},{l:">450",s:-2}],
+ edge:{n:"HY-спред, б.п.",at:[300,350,450],mv:25,d:0},
+ zone:x=>x<300?0:x<350?1:x<450?2:3,
  link:"https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
  async load(){
    const s=await fred("BAMLH0A0HYM2"); const v=last(s).v*100, chg=v-agoDays(s,30).v*100;
    state.hyLevel=v; state.hyChg=chg;
    state.hyMax90=Math.max(...s.slice(-63).map(p=>p.v*100)); /* максимум ~за квартал — для триады разворота */
-   const zi= v<300?0: v<350?1: v<450?2:3;
+   const zi=this.zone(v);
    const pc=pctOf(s.map(p=>({v:p.v})),last(s).v);
    return {value:fmt(v,0),delta:sign(chg)+fmt(chg,0)+" б.п. за 30 дн."+(pc!=null?" · P₂ᵧ "+pc+"%":""),
-     note:"Кредит ведёт акции: расширение при спокойном S&P — ранний сигнал.",zi,date:last(s).d,
+     note:"Кредит ведёт акции: расширение при спокойном S&P — ранний сигнал.",zi,x:v,date:last(s).d,
      series:s.slice(-120).map(p=>({d:p.d,v:p.v*100}))};
  }});
 
 addInd({id:"hy_mom",block:"credit",family:"hy",lead:true,name:"Импульс HY-спреда (Δ30 дней)",unit:"б.п.",
  zones:[{l:"≤−25",s:2},{l:"−25…0",s:1},{l:"0…+25",s:0},{l:"+25…+75",s:-1},{l:">+75",s:-2}],
+ edge:{n:"HY-спред за 30 дней, б.п.",at:[-25,0,25,75],mv:36,d:0,s:1},
+ zone:x=>x<=-25?0:x<0?1:x<25?2:x<75?3:4,
  link:"https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
  async load(){
    const s=await fred("BAMLH0A0HYM2"); const chg=(last(s).v-agoDays(s,30).v)*100;
-   const zi= chg<=-25?0: chg<0?1: chg<25?2: chg<75?3:4;
-   return {value:sign(chg)+fmt(chg,0),delta:"",note:"Скорость важнее уровня: +75 б.п./мес = каскад близко.",zi,date:last(s).d};
+   const zi=this.zone(chg);
+   return {value:sign(chg)+fmt(chg,0),delta:"",note:"Скорость важнее уровня: +75 б.п./мес = каскад близко.",zi,x:chg,date:last(s).d};
  }});
 
 addInd({id:"ig",block:"credit",name:"IG-спред (инвестгрейд OAS)",unit:"б.п.",
  zones:[{l:"<100",s:2},{l:"100–130",s:1},{l:"130–160",s:-1},{l:">160",s:-2}],
+ edge:{n:"IG-спред, б.п.",at:[100,130,160],mv:6,d:0},
+ zone:x=>x<100?0:x<130?1:x<160?2:3,
  link:"https://fred.stlouisfed.org/series/BAMLC0A0CM",
  async load(){
    const s=await fred("BAMLC0A0CM"); const v=last(s).v*100, chg=(last(s).v-agoDays(s,30).v)*100;
-   const zi= v<100?0: v<130?1: v<160?2:3;
+   const zi=this.zone(v);
    const pc=pctOf(s.map(p=>({v:p.v})),last(s).v);
    return {value:fmt(v,0),delta:sign(chg)+fmt(chg,0)+" за 30 дн."+(pc!=null?" · P₂ᵧ "+pc+"%":""),
-     note:"Через IG идёт долговое финансирование ИИ-капекса ($1,5 трлн навеса эмиссии).",zi,date:last(s).d,
+     note:"Через IG идёт долговое финансирование ИИ-капекса ($1,5 трлн навеса эмиссии).",zi,x:v,date:last(s).d,
      series:s.slice(-120).map(p=>({d:p.d,v:p.v*100}))};
  }});
 
 addInd({id:"sloos",block:"credit",lead:true,staleDays:135,name:"Кредитные стандарты банков (SLOOS, C&I)",unit:"% нетто",
  zones:[{l:"<0 смягчение",s:1},{l:"0–20",s:0},{l:"20–40 ужесточение",s:-1},{l:">40 сжатие",s:-2}],
+ edge:{n:"Кредитные стандарты банков, % нетто",at:[0,20,40],mv:2.7,d:1},
+ zone:x=>x<0?0:x<20?1:x<40?2:3,
  link:"https://www.federalreserve.gov/data/sloos.htm",
  async load(){
    const s=await fred("DRTSCILM"); const v=last(s).v, prev=back(s,1).v;
-   const zi= v<0?0: v<20?1: v<40?2:3;
+   const zi=this.zone(v);
    return {value:fmt(v,1),delta:"кварталом ранее: "+fmt(prev,1),
      note:"Доля банков, ужесточающих стандарты по кредитам крупному бизнесу. Квартальный и с лагом — медленный, но исторически надёжный предвестник рецессии прибыли (>20–30% нетто).",
-     zi,date:last(s).d,series:s.slice(-40)};
+     zi,x:v,date:last(s).d,series:s.slice(-40)};
  }});
 
 addInd({id:"bizd",block:"credit",name:"BIZD — «живой ABX» частного кредита",unit:"$",optional:true,info:true,
@@ -1774,6 +1800,8 @@ addInd({id:"bizd",block:"credit",name:"BIZD — «живой ABX» частно�
 /* ---------- III · РЫНОК (20) ---------- */
 addInd({id:"spx",block:"market",family:"spx",name:"S&P 500 против 200-дневной",unit:"",
  zones:[{l:">+12% растяжение",s:1},{l:"0…+12, растёт",s:2},{l:">200д, плоская",s:1},{l:"до −5% ниже",s:-1},{l:"<−5% ниже",s:-2}],
+ edge:{n:"S&P 500 к 200-дневной",at:[-5,0,12],mv:2.4,d:1,s:1,u:"%"},
+ zone:(x,c)=>x>12?0:x>0?(c.rising?1:2):x>-5?3:4,
  link:"https://finance.yahoo.com/quote/%5EGSPC/history/",
  async load(){
    const {rows:s,tag}=await spxSeries(); const v=last(s).v;
@@ -1782,23 +1810,27 @@ addInd({id:"spx",block:"market",family:"spx",name:"S&P 500 против 200-дн
    const s200=sma(200), s200p=win.reduce((a,p)=>a+p.v,0)/Math.max(win.length,1);
    const dist=(v/s200-1)*100, rising=s200>s200p;
    state.spx20=(v/agoDays(s,28).v-1)*100;
-   const zi= dist>12?0: dist>0?(rising?1:2): dist>-5?3:4;
+   const c={rising}, zi=this.zone(dist,c);
    return {value:fmt(v,0),delta:sign(dist)+fmt(dist,1)+"% к 200д ("+(rising?"растёт":"плоская")+")"+tag,
      note:dist>12?"Растяжение >12% над 200-дневной исторически даёт слабые форвардные доходности — тренд цел, но платить за вход дорого.":"Тренд-фильтр: не спорить с наклоном 200-дневной.",
-     zi,date:last(s).d,series:s.slice(-120)};
+     zi,x:dist,c,date:last(s).d,series:s.slice(-120)};
  }});
 
 addInd({id:"spx_mom",block:"market",family:"spx",name:"Импульс S&P 500 (Δ~20 торг. дней)",unit:"%",
  zones:[{l:">+3",s:1},{l:"±3",s:0},{l:"−7…−3",s:-1},{l:"<−7",s:-2}],
+ edge:{n:"S&P 500 за месяц",at:[-7,-3,3],mv:3.1,d:1,s:1,u:"%"},
+ zone:x=>x>3?0:x>-3?1:x>-7?2:3,
  link:"https://finance.yahoo.com/quote/%5EGSPC/history/",
  async load(){
    const {rows:s,tag}=await spxSeries(); const chg=(last(s).v/agoDays(s,28).v-1)*100;
-   const zi= chg>3?0: chg>-3?1: chg>-7?2:3;
-   return {value:sign(chg)+fmt(chg,1),delta:tag.replace(" · ",""),note:"Быстрые −7% в этом цикле = гамма-ускорение вниз, а не «скидка».",zi,date:last(s).d};
+   const zi=this.zone(chg);
+   return {value:sign(chg)+fmt(chg,1),delta:tag.replace(" · ",""),note:"Быстрые −7% в этом цикле = гамма-ускорение вниз, а не «скидка».",zi,x:chg,date:last(s).d};
  }});
 
 addInd({id:"vix",block:"market",name:"VIX: изменение за 30 дн.",unit:"",
  zones:[{l:"Δ30 < −5 успокоение",s:1},{l:"−5…+5",s:0},{l:"+5…+10 всплеск",s:-1},{l:">+10 шок",s:-2}],
+ edge:{n:"VIX за 30 дней",at:[-5,5,10],mv:4,d:1,s:1},
+ zone:x=>x<-5?0:x<=5?1:x<=10?2:3,
  link:"https://fred.stlouisfed.org/series/VIXCLS",
  async load(){
    const s=(await fred("VIXCLS")).slice();          /* v4.9: копия — интрадей не мутирует общий FRED-кэш */
@@ -1817,11 +1849,11 @@ addInd({id:"vix",block:"market",name:"VIX: изменение за 30 дн.",uni
       Рецензия: статистически доказано только «уровень мешает» (удаление карточки +0,04, P≈0,04);
       правило по изменению от удаления неотличимо (P=0,28) — это консервативная замена с флагом
       шока, а не новый источник сигнала. Карточка прогноза не несёт: её балл ≈ флаг «шок / успокоение». */
-   const zi= ch<-5?0: ch<=5?1: ch<=10?2:3;
+   const zi=this.zone(ch);
    const pc=pctOf(s,v);
    return {value:sign(ch)+fmt(ch,1),delta:"VIX "+fmt(v,1)+(pc!=null?" · P₂ᵧ "+pc+"%":"")+(liveVix?" · интрадей (~15 мин)":""),
      note:(ch>10?"Шок волатильности: +10 пунктов за месяц — почерк фазы обвала, а не «дорогой страховки». ":ch<-5?"Вола сдувается — фаза восстановления; высокий уровень после шока сам по себе уже не сигнал. ":"")+(v<13?"Уровень экстремально низок (переполненный шорт-вол) — но уровень в балл не идёт: он оплачен рынком заранее. ":"")+"Термструктура — соседняя карточка (VIX/VIX3M): бэквордация >2–3 дней = событие.",
-     zi,date:last(s).d,series:s.slice(-120)};
+     zi,x:ch,date:last(s).d,series:s.slice(-120)};
  }});
 
 /* v5.6.1 (проверка 20.11.2026): внутридневное отношение считается только по котировкам ОДНОЙ даты. Раньше после
@@ -1854,6 +1886,8 @@ const termLive=(row,v3last,vq,v3q,pair)=>{
 /* ⟦/VIXTERM-CORE⟧ */
 addInd({id:"vixterm",block:"market",lead:true,name:"Термструктура VIX (VIX / VIX3M)",unit:"",
  zones:[{l:"<0,85 крутое контанго",s:0},{l:"0,85–0,97 норма",s:1},{l:"0,97–1,02 паритет",s:0},{l:"1,02–1,05 бэквордация",s:-1},{l:">1,05 событие",s:-2}],
+ edge:{n:"VIX / VIX3M",at:[0.85,0.97,1.02,1.05],mv:0.052,d:2},
+ zone:x=>x<0.85?0:x<0.97?1:x<1.02?2:x<1.05?3:4,
  link:"https://fred.stlouisfed.org/series/VXVCLS",
  async load(){
    const v1=await fred("VIXCLS"), v3=await fred("VXVCLS");
@@ -1891,10 +1925,10 @@ addInd({id:"vixterm",block:"market",lead:true,name:"Термструктура V
       (0,831 → 0,837 в связке с гистерезисом нефти), смен вердикта −0,4/год; проверка ширин
       0,99–1,01 … 0,96–1,03 даёт разброс 0,829–0,850 без структуры, то есть выбор внутри полосы
       метрически безразличен — тем важнее обосновать его шумом, а не подгонкой. */
-   const zi= r<0.85?0: r<0.97?1: r<1.02?2: r<1.05?3:4;
+   const zi=this.zone(r);
    return {value:fmt(r,2),delta:"VIX "+fmt(num,1)+" / VIX3M "+fmt(den,1)+tag,
      note:r>=1.02?"Бэквордация: страх «сейчас» дороже страха «потом» — рынок в событии. Дольше 2–3 дней = смена режима.":r>=0.97?"Паритет ближней и дальней волы — полоса суточного шума: знака не даём, балл 0. Сигналом считается выход за 0,97 / 1,02.":"Контанго: ближняя вола дешевле дальней — обычный режим; слишком крутое контанго (<0,85) — самоуспокоенность, плюса не даём.",
-     zi,date:last(rows).d,series:rows.slice(-120)};
+     zi,x:r,date:last(rows).d,series:rows.slice(-120)};
  }});
 
 addInd({id:"breadth",block:"market",name:"Ширина: SMH/SPY и RSP/SPY (день)",unit:"",optional:true,info:true,txt:true,
@@ -1915,20 +1949,24 @@ addInd({id:"breadth",block:"market",name:"Ширина: SMH/SPY и RSP/SPY (де
 /* ---------- IV · МАКРО (15) ---------- */
 addInd({id:"payrolls",block:"macro",staleDays:70,  /* v4.12: наблюдение 1-го числа M живёт до релиза M+2 (~67 дн) — «задержка» не должна гореть в норме */name:"Пейроллы: средний прирост за 3 мес.",unit:"тыс.",
  zones:[{l:">120",s:1},{l:"40–120",s:0},{l:"0–40 стагнация",s:-1},{l:"<0 сокращение",s:-2}],
+ edge:{n:"Найм в среднем за 3 мес., тыс.",at:[0,40,120],mv:27,d:0,s:1},
+ zone:x=>x>120?0:x>40?1:x>=0?2:3,
  link:"https://fred.stlouisfed.org/series/PAYEMS",
  async load(){
    const s=await fred("PAYEMS");
    if(s.length<5) throw new Error("EMPTY");
    const d1=last(s).v-back(s,1).v, d2=back(s,1).v-back(s,2).v, d3=back(s,2).v-back(s,3).v;
    const avg=(d1+d2+d3)/3;
-   const zi= avg>120?0: avg>40?1: avg>=0?2:3;   /* v4.13.3: ровно 0 = «0–40 стагнация», как в подписи */
+   const zi=this.zone(avg);   /* v4.13.3: ровно 0 = «0–40 стагнация», как в подписи */
    return {value:sign(avg)+fmt(avg,0),delta:"последний месяц: "+sign(d1)+fmt(d1,0),
      note:"Сторона найма (безработица может «улучшаться» из-за падения участия). Порог безубыточности снижен иммиграционной политикой до ~40–60 тыс./мес.",
-     zi,date:last(s).d,series:s.slice(-16).map((p,i,arr)=>i?{d:p.d,v:p.v-arr[i-1].v}:null).filter(Boolean)};
+     zi,x:avg,date:last(s).d,series:s.slice(-16).map((p,i,arr)=>i?{d:p.d,v:p.v-arr[i-1].v}:null).filter(Boolean)};
  }});
 
 addInd({id:"sahm",block:"macro",staleDays:70,name:"Правило Сам (реальное время)",unit:"п.п.",
  zones:[{l:"<0,20",s:2},{l:"0,20–0,34",s:1},{l:"0,35–0,49",s:-1},{l:"≥0,50",s:-2}],
+ edge:{n:"Правило Сам, п.п.",at:[0.2,0.35,0.5],mv:0.06,d:2},
+ zone:x=>x<0.2?0:x<0.35?1:x<0.5?2:3,
  link:"https://fred.stlouisfed.org/series/SAHMREALTIME",
  async load(){
    let v,dte,ser,srcNote="";
@@ -1946,14 +1984,16 @@ addInd({id:"sahm",block:"macro",staleDays:70,name:"Правило Сам (реа
      srcNote=" Рассчитано из UNRATE (первоисточник SAHMREALTIME недоступен) — формула идентична; данные текущей ревизии, расхождение с real-time версией — сотые п.п.";
    }
    state.sahm=v;
-   const zi= v<0.2?0: v<0.35?1: v<0.5?2:3;
+   const zi=this.zone(v);
    return {value:fmt(v,2),delta:srcNote?"резерв: расчёт из UNRATE":"",
      note:"Безработица нелинейна: 0,5 исторически = рецессия уже идёт. Оговорка цикла: U-3 занижена падением участия — сверяйте с пейроллами и длящимися заявками."+srcNote,
-     zi,date:dte,series:ser};
+     zi,x:v,date:dte,series:ser};
  }});
 
 addInd({id:"claims",block:"macro",lead:true,staleDays:20,name:"Длящиеся заявки на пособие (CCSA)",unit:"млн",  /* v4.9: 20 — CCSA публикуется через ~12 дн. после недели наблюдения, к четвергу возраст 18–19 дн. — норма, не «задержка» */
  zones:[{l:"<−2% к среднему",s:1},{l:"±2%",s:0},{l:"+2…+5%",s:-1},{l:">+5%",s:-2}],
+ edge:{n:"Длящиеся заявки к среднему за 26 недель",at:[-2,2,5],mv:1.3,d:1,s:1,u:"%"},
+ zone:x=>x>5?3:x>2?2:x>-2?1:0,
  link:"https://fred.stlouisfed.org/series/CCSA",
  async load(){
    const s=await fred("CCSA"); const v=last(s).v/1e6;
@@ -1962,40 +2002,43 @@ addInd({id:"claims",block:"macro",lead:true,staleDays:20,name:"Длящиеся 
    /* v4.8: только относительное правило + мёртвая зона ±2% — недельный шум вокруг среднего
       больше не переключает балл; абсолютный порог (2,05М) убран: он не нормирован на размер
       застрахованной занятости (в 2006-м нормой было 2,4М+) и дублировал правило +5%. */
-   const zi= devi>5?3: devi>2?2: devi>-2?1:0;
+   const zi=this.zone(devi);
    return {value:fmt(v,3),delta:sign(devi)+fmt(devi,1)+"% к 26-нед. среднему",
      note:"В режиме «не нанимают — не увольняют» перелом покажут именно длящиеся.",
-     zi,date:last(s).d,series:s.slice(-60).map(p=>({d:p.d,v:p.v/1e6}))};
+     zi,x:devi,date:last(s).d,series:s.slice(-60).map(p=>({d:p.d,v:p.v/1e6}))};
  }});
 
 addInd({id:"curve",block:"macro",lead:true,name:"Кривая 10 лет − 3 мес (T10Y3M)",unit:"б.п.",
  zones:[{l:"без инверсии",s:1},{l:"инверсия",s:-1},{l:"выход из инверсии",s:-1},{l:"ре-крутизна бычья",s:-2},{l:"ре-крутизна медвежья",s:-1}],
+ edge:{n:"Кривая 10 лет − 3 мес., б.п.",at:[0],mv:14,d:0},
+ zone:(x,c)=>x<0?1:c.inv&&c.steep?(c.bull?3:4):c.inv?2:0,
  link:"https://fred.stlouisfed.org/series/T10Y3M",
  async load(){
    const s=await fred("T10Y3M"); const v=last(s).v*100;
    const minYr=Math.min(...s.slice(-260).map(p=>p.v))*100;
    const sixmo=agoDays(s,182).v*100;
-   let zi,note;
+   let note;
    let g6=null,dgCurve=false;
    const g=fredCached("DGS2");
    if(g&&g.length>10) g6=(g[g.length-1].v-agoDays(g,182).v)*100;
-   if(v<0){zi=1;note="Инверсия: ограничение впереди.";}
-   else if(minYr<0&&v-sixmo>80){
-     const bull=(g6!=null&&g6<-40);
+   const bull=(g6!=null&&g6<-40), c={inv:minYr<0,steep:v-sixmo>80,bull}, zi=this.zone(v,c);
+   if(zi===1) note="Инверсия: ограничение впереди.";
+   else if(zi>=3){
      dgCurve=(g6==null);                   /* v4.6: без DGS2 тип раскручивания не определён */
-     zi=bull?3:4;
      note= bull
        ?"Бычье раскручивание: короткий конец рушится — ФРС смягчает в слабость. Исторически самый острый предрецессионный таймер."
        :"Медвежье раскручивание: растёт длинный конец (срочная премия) — пресс на мультипликаторы (его дюрационную часть уже считает карточка TIPS), таймер менее срочный."+(dgCurve?" (DGS2 недоступен — тип принят мягким, уточнится автодозагрузкой.)":"");
    }
-   else if(minYr<0){zi=2;note="Кривая вышла из инверсии — часы уже идут.";}
-   else{zi=0;note="Инверсии за год не было — циклический фон спокойнее.";}
-   return {value:fmt(v,0),delta:sign(v-sixmo)+fmt(v-sixmo,0)+" за 6 мес.",note,zi,degraded:dgCurve,date:last(s).d,
+   else if(zi===2) note="Кривая вышла из инверсии — часы уже идут.";
+   else note="Инверсии за год не было — циклический фон спокойнее.";
+   return {value:fmt(v,0),delta:sign(v-sixmo)+fmt(v-sixmo,0)+" за 6 мес.",note,zi,x:v,c,degraded:dgCurve,date:last(s).d,
      series:s.slice(-160).map(p=>({d:p.d,v:p.v*100}))};
  }});
 
 addInd({id:"real10",block:"macro",deps:true,name:"Реальная доходность 10 лет (TIPS)",unit:"%",
  zones:[{l:"Δ60<−40, рынок цел",s:1},{l:"±40 / падение в слабость",s:0},{l:"Δ60 >+40",s:-1}],
+ edge:{n:"Реальная ставка 10 лет за 60 дней, б.п.",at:[-40,40],mv:16,d:0,s:1},
+ zone:(x,c)=>(x<-40&&c.mkt)?0:x>40?2:1,
  link:"https://fred.stlouisfed.org/series/DFII10",
  async load(){
    const s=await fred("DFII10"); const v=last(s).v, chg=(v-agoDays(s,60).v)*100;
@@ -2004,10 +2047,10 @@ addInd({id:"real10",block:"macro",deps:true,name:"Реальная доходн�
       что у обвала нефти): в марте-2020 и осенью-2008 TIPS рушились от бегства в качество —
       награждать это в разгар краха было ошибкой знака. */
    const dg=(state.spx20==null);
-   const zi= (chg<-40&&(state.spx20??0)>-3)?0: chg>40?2:1;
+   const c={mkt:(state.spx20??0)>-3}, zi=this.zone(chg,c);
    return {value:fmt(v,2),degraded:dg&&chg<-40,delta:sign(chg)+fmt(chg,0)+" б.п. за 60 дн.",
      note:(chg<-40&&(state.spx20??0)<=-3?"Реальная ставка падает вместе с рынком — это бегство в качество, а не смягчение условий: плюса не даём. ":"")+"Дисконт-ставка длинной дюрации: рост бьёт по growth-мультипликаторам.",
-     zi,date:last(s).d,series:s.slice(-120)};
+     zi,x:chg,c,date:last(s).d,series:s.slice(-120)};
  }});
 
 /* v5.0: канал ставки дисконтирования. Панель была почти слепа к медвежьим рынкам «от ставок» (1994,
@@ -2018,6 +2061,8 @@ addInd({id:"real10",block:"macro",deps:true,name:"Реальная доходн�
    Sharpe лестницы +0,016, лучше в обеих половинах выборки. */
 addInd({id:"policy",block:"macro",family:"policy",lead:true,name:"Путь ФРС: 2-летка минус ставка ФРС",unit:"б.п.",
  zones:[{l:"< +50 до двух повышений",s:0},{l:"+50…+100 рынок закладывает повышения",s:-1},{l:"> +100 цикл ужесточения",s:-2}],
+ edge:{n:"2-летка минус ставка ФРС, б.п.",at:[50,100],mv:10,d:0,s:1},
+ zone:x=>x>100?2:x>50?1:0,
  link:"https://fred.stlouisfed.org/series/DFEDTARU",
  async load(){
    const g2=await fred("DGS2"), t=await fred("DFEDTARU");
@@ -2025,14 +2070,14 @@ addInd({id:"policy",block:"macro",family:"policy",lead:true,name:"Путь ФР�
    const ser=g2.slice(-160).map(p=>{const r=rateAt(t,p.d);return r==null?null:{d:p.d,v:(p.v-r)*100};}).filter(Boolean);
    if(!ser.length) throw new Error("EMPTY");
    const v=last(ser).v; state.policyGap=v;
-   const zi= v>100?2: v>50?1:0;
+   const zi=this.zone(v);
    /* v5.8.2: ниже +50 б.п. балл 0, но «не ждёт ужесточения» верно только у нуля — +47 б.п. ≈ два повышения в цене */
    const k=Math.round(v/25), hikes=k===1?"≈1 повышение":"≈"+k+" повышения";
    return {value:sign(v)+fmt(v,0),delta:"2-летка "+fmt(last(g2).v,2)+"% · верх коридора ФРС "+fmt(last(t).v,2)+"%",
      note:v>50?"Рынок закладывает повышения ставки: дорожают деньги и падает справедливая оценка акций — ветер против рынка."
        :k>=1?"Рынок закладывает "+hikes+" ставки — ниже порога балла: канал ставки нейтрален."
        :k<=-1?"Рынок ждёт снижения ставки: канал ставки нейтрален.":"Рынок не ждёт изменения ставки: канал ставки нейтрален.",
-     zi,date:last(g2).d,series:ser};
+     zi,x:v,date:last(g2).d,series:ser};
  }});
 
 /* валютный каскад: новый хост Frankfurter → легаси → резерв ФРС (H.10, лаг до ~недели) */
@@ -2112,6 +2157,8 @@ async function intradayAppend(sym,rows,rng,opt){
 /* ---------- V · РЕЖИМЫ (15) ---------- */
 addInd({id:"jpy",block:"regime",lead:true,name:"USD/JPY — детонатор кэрри",unit:"¥",
  zones:[{l:"цело",s:0},{l:"срыв: −4 ¥/30 дн",s:-1},{l:"анвайнд: −8 ¥/30 дн",s:-2}],
+ edge:{n:"USD/JPY за 30 дней, ¥",at:[-8,-4],mv:2.4,d:1,s:1},
+ zone:x=>x<-8?2:x<-4?1:0,
  link:"https://frankfurter.dev/",
  async load(){
    const {rows,src}=await fxRange("JPY");
@@ -2122,10 +2169,10 @@ addInd({id:"jpy",block:"regime",lead:true,name:"USD/JPY — детонатор �
       открыт 23% дней вместо 49%). Осталось только правило скорости (Δ30 дн.): Sharpe не меняет (−0,008),
       зато шкала честна во все эпохи. Уровень остаётся в подписи как ориентир. */
    state.jpyUnwind=(chg30<-8);
-   const zi= state.jpyUnwind?2: (chg30<-4)?1:0;
+   const zi=this.zone(chg30);
    return {value:fmt(v,1),delta:sign(chg30)+fmt(chg30,1)+" за 30 дн. · "+src+(liveJpy?" · интрадей (~15 мин)":""),
      note:"Парадокс цикла: резкое УКРЕПЛЕНИЕ иены = принудительный делеверидж лонгов. В балл идёт только скорость (Δ30 дн.); абсолютный уровень — справочный ориентир, зависящий от дифференциала ставок (v4.15: пороги 152/158 сняты как калибровка одной эпохи).",
-     zi,date:last(rows).d,series:rows};
+     zi,x:chg30,date:last(rows).d,series:rows};
  }});
 
 /* CoinGecko → Binance-резерв: те же активы (PAXG≈споту золота, BTCUSDT).
@@ -2171,49 +2218,58 @@ async function cryptoDaily(cgId,binSym,days,rng){
 
 addInd({id:"goldreal",block:"regime",deps:true,lead:true,name:"Золото × реальные ставки (детектор дебейсмента)",unit:"$",
  zones:[{l:"норма ↑",s:1},{l:"спокойно",s:0},{l:"дебейсмент",s:-1},{l:"маржин-волна",s:-1}],
+ edge:{n:"Золото за 30 дней",at:[-6,2],mv:4,d:1,s:1,u:"%"},
+ zone:(x,c)=>(x<-6&&c.dn)?3:(x>2&&c.up)?2:x>2?0:1,
  link:"https://www.coingecko.com/en/coins/pax-gold",
  async load(){
    const {rows,src:cSrc}=await cryptoDaily("pax-gold","PAXGUSDT",31,[500,2e4]); /* v4.6: окно ≈ подписи «30 дн.» */
    const v=last(rows).v, chg=(v/rows[0].v-1)*100;
    const dg=(state.real10chg30==null)||(state.spx20==null);
    const realUp=(state.real10chg30??0)>10;
-   let zi,note;
-   if(chg<-6&&(state.spx20??0)<-3){zi=3;note="Золото валится вместе с рынком — почерк принудительного делевериджа (в маржин-колл продают то, что можно продать). Маркер фазы 1.";}
-   else if(chg>2&&realUp){zi=2;note="Золото растёт ВМЕСТЕ с реальной ставкой: рынок голосует за дебейсмент — «золото > акции».";}
-   else if(chg>2){zi=0;note="Золото растёт на падающей реальной ставке — обычный режим смягчения.";}
-   else{zi=1;note="Металл спокоен.";}
-   return {value:fmt(v,0),degraded:dg,delta:sign(chg)+fmt(chg,1)+"% за 30 дн. (PAXG≈споту)"+cSrc,note,zi,date:last(rows).d,series:rows};
+   let note;
+   const c={dn:(state.spx20??0)<-3,up:realUp}, zi=this.zone(chg,c);
+   if(zi===3){note="Золото валится вместе с рынком — почерк принудительного делевериджа (в маржин-колл продают то, что можно продать). Маркер фазы 1.";}
+   else if(zi===2){note="Золото растёт ВМЕСТЕ с реальной ставкой: рынок голосует за дебейсмент — «золото > акции».";}
+   else if(zi===0){note="Золото растёт на падающей реальной ставке — обычный режим смягчения.";}
+   else note="Металл спокоен.";
+   return {value:fmt(v,0),degraded:dg,delta:sign(chg)+fmt(chg,1)+"% за 30 дн. (PAXG≈споту)"+cSrc,note,zi,x:chg,c,date:last(rows).d,series:rows};
  }});
 
 addInd({id:"btc",block:"regime",deps:true,lead:true,name:"Биткоин — канарейка долларовой ликвидности",unit:"$",
  zones:[{l:"<10%",s:1},{l:"10–25% при VIX<20 · диверг.",s:-1},{l:"10–25%",s:0},{l:"25–40%",s:-1},{l:">40%",s:-2}],
+ edge:{n:"Биткоин к 90-дневному максимуму",at:[-40,-25,-10],mv:7.9,d:1,s:1,u:"%"},
+ zone:(x,c)=>x>-10?0:x>-25?(c.calm?1:2):x>-40?3:4,
  link:"https://www.coingecko.com/en/coins/bitcoin",
  async load(){
    const {rows,src:cSrc}=await cryptoDaily("bitcoin","BTCUSDT",90,[1000,1e7]);
    const v=last(rows).v, mx=Math.max(...rows.map(p=>p.v)), dd=(v/mx-1)*100;
    const vv=state.vix, calmVix=(vv??99)<20;
-   const zi= dd>-10?0: dd>-25?(calmVix?1:2): dd>-40?3:4;
+   const c={calm:calmVix}, zi=this.zone(dd,c);
    return {value:fmt(v,0),degraded:(vv==null),
      delta:fmt(dd,1)+"% от 90-дн. максимума"+(calmVix&&dd<=-10&&dd>-25?" · VIX спокоен":(vv==null?" · VIX неизвестен":""))+cSrc,
      note:(zi===1)?"Дивергенция: крипта сливается при спокойном VIX — долларовая ликвидность утекает раньше акций. Это и есть сигнал канарейки.":"Падение BTC при спокойном VIX = ликвидность утекает раньше акций.",
-     zi,date:last(rows).d,series:rows};
+     zi,x:dd,c,date:last(rows).d,series:rows};
  }});
 
 addInd({id:"stagf",block:"regime",deps:true,lead:true,name:"Стагфляционный флаг (брейк-ивены × S&P)",unit:"б.п.",
  zones:[{l:"спокойно",s:0},{l:"флаг",s:-1}],
+ edge:{n:"Ожидаемая инфляция за 30 дней, б.п.",at:[15],mv:11,d:0,s:1},
+ zone:(x,c)=>(x>15&&c.dn)?1:0,
  link:"https://fred.stlouisfed.org/series/T10YIE",
  async load(){
    const s=await fred("T10YIE"); const chg=(last(s).v-agoDays(s,30).v)*100;
-   const bad= chg>15&&(state.spx20??0)<0;
+   const c={dn:(state.spx20??0)<0}, zi=this.zone(chg,c), bad=zi===1;
    state.stagfOn=bad;
    const dg=(state.spx20==null);
    return {value:sign(chg)+fmt(chg,0),delta:"S&P 20дн: "+sign(state.spx20??0)+fmt(state.spx20??0,1)+"%",
      note:bad?"Инфляционные ожидания растут на падающем рынке — руки ФРС связаны.":"Комбинация спокойна.",
-     zi:bad?1:0,degraded:dg,date:last(s).d};
+     zi,x:chg,c,degraded:dg,date:last(s).d};
  }});
 
 addInd({id:"oil",block:"regime",deps:true,lead:true,staleDays:12,name:"Нефть WTI (энергошок / Ормуз)",unit:"$",
  zones:[{l:"обвал >20% дезинфл.",s:1},{l:"до +15% к средней за год",s:0},{l:"+15…+30% к средней",s:-1},{l:"шок: >+30% или +25% за месяц",s:-2}],
+ edge:{n:"Нефть к средней за год",at:[15,30],mv:6.2,d:0,s:1,u:"%"},
+ zone:(x,c)=>(x>30||(c.m>25&&x>10))?3:c.m<-20?(c.mkt?0:1):x>15?2:1,
  link:"https://fred.stlouisfed.org/series/DCOILWTICO",
  async load(){
    const s=(await fred("DCOILWTICO")).slice();      /* v4.9: копия — интрадей не мутирует общий FRED-кэш */
@@ -2230,45 +2286,48 @@ addInd({id:"oil",block:"regime",deps:true,lead:true,staleDays:12,name:"Нефт�
    const mean1y=yr.length>=150?yr.reduce((a,p)=>a+p.v,0)/yr.length:null;
    const ratio=mean1y?v/mean1y:null;
    state.wti=v; state.wtiChg30=chg30; state.oilRatio=ratio;
-   const shock=ratio!=null&&(ratio>1.30||(chg30>25&&ratio>1.10));
    const crash=(chg30<-20);
-   let zi,note;
    if(ratio==null) throw new Error("EMPTY");
-   if(shock){zi=3;note="Энергошок: нефть резко выше своей нормы за год — канал «нефть → инфляция → ФРС» давит на оценки акций.";}
-   else if(crash&&(state.spx20??0)>-3){zi=0;note="Обвал нефти при устойчивом рынке — снятие военной премии: дезинфляционный импульс и поддержка реальных доходов.";}
-   else if(crash){zi=1;note="Обвал нефти на падающем рынке — возможен сигнал слабого спроса, плюса не даём.";}
-   else if(ratio>1.15){zi=2;note="Нефть заметно дороже своей средней за год — инфляционный ветер против рынка.";}
-   else{zi=1;note="Нефть в пределах своей нормы за год.";}
+   let note; const x=(ratio-1)*100, c={m:chg30,mkt:(state.spx20??0)>-3}, zi=this.zone(x,c);
+   if(zi===3){note="Энергошок: нефть резко выше своей нормы за год — канал «нефть → инфляция → ФРС» давит на оценки акций.";}
+   else if(zi===0){note="Обвал нефти при устойчивом рынке — снятие военной премии: дезинфляционный импульс и поддержка реальных доходов.";}
+   else if(crash){note="Обвал нефти на падающем рынке — возможен сигнал слабого спроса, плюса не даём.";}
+   else if(zi===2){note="Нефть заметно дороже своей средней за год — инфляционный ветер против рынка.";}
+   else note="Нефть в пределах своей нормы за год.";
    return {value:fmt(v,1),degraded:(state.spx20==null&&crash),
      delta:"к средней за год "+sign((ratio-1)*100)+fmt((ratio-1)*100,0)+"% · "+sign(chg30)+fmt(chg30,1)+"% за 30 дн."+(live?" · интрадей (~15 мин)":""),
      note:(live?"Внутридневная котировка фьючерса (≈15 мин задержки) поверх ряда EIA — официальная точка догонит через 3–5 дней. "
                :"Официальный ряд EIA→FRED идёт с лагом до ~5 дней — при свежем шоке смотрите интрадей. ")+note,
-     zi,date:last(s).d,series:s.slice(-120)};
+     zi,x,c,date:last(s).d,series:s.slice(-120)};
  }});
 
 addInd({id:"cny",block:"regime",lead:true,name:"Юань (USD/CNY), Δ60 дн. — китайская нога",unit:"%",
  zones:[{l:"CNY крепнет >1,5 — рефляция",s:1},{l:"±",s:0},{l:"слабеет 2–3,5",s:-1},{l:">3,5 девальв. шок",s:-2}],
+ edge:{n:"Юань к доллару за 60 дней",at:[-1.5,2,3.5],mv:0.76,d:1,s:1,u:"%"},
+ zone:x=>x<-1.5?0:x<2?1:x<3.5?2:3,
  link:"https://frankfurter.dev/",
  async load(){
    const {rows,src}=await fxRange("CNY");
    const v=last(rows).v, chg=(v/agoDays(rows,60).v-1)*100; /* + = юань слабеет */
    state.cnySrc=src;
-   const zi= chg<-1.5?0: chg<2?1: chg<3.5?2:3;
+   const zi=this.zone(chg);
    return {value:sign(chg)+fmt(chg,1),delta:"USD/CNY "+fmt(v,2),
      note:"Частичный ответ на американоцентричность: укрепление юаня = мягкие глобальные долларовые условия и рефляционный ветер из Китая; быстрая девальвация = экспорт дефляции и стресс (август-2015).",
-     zi,date:last(rows).d,series:rows.slice(-90)};
+     zi,x:chg,date:last(rows).d,series:rows.slice(-90)};
  }});
 
 addInd({id:"dxy",block:"regime",lead:true,staleDays:12,name:"Доллар (широкий индекс), Δ60 дн.",unit:"%",
  zones:[{l:"<−3 рефляция",s:1},{l:"±3",s:0},{l:"+3…+5 ужесточение",s:-1},{l:">+5 спираль",s:-2}],
+ edge:{n:"Доллар за 60 дней",at:[-3,3,5],mv:1.35,d:1,s:1,u:"%"},
+ zone:x=>x<-3?0:x<3?1:x<5?2:3,
  link:"https://fred.stlouisfed.org/series/DTWEXBGS",
  async load(){
    const s=await fred("DTWEXBGS"); const v=last(s).v, chg=(v/agoDays(s,60).v-1)*100;
    state.dxyChg60=chg;                                   /* для триады разворота */
-   const zi= chg<-3?0: chg<3?1: chg<5?2:3;
+   const zi=this.zone(chg);
    return {value:sign(chg)+fmt(chg,1),delta:"индекс "+fmt(v,1),
      note:"Доллар — цена глобальной долларовой ликвидности: резкое укрепление ужесточает условия для всего мира (и наоборот, слабый доллар — рефляционный попутный ветер). Спираль >+5%/60дн — почерк стресс-делевериджа.",
-     zi,date:last(s).d,series:s.slice(-120)};
+     zi,x:chg,date:last(s).d,series:s.slice(-120)};
  }});
 
 /* ---------- КОНТЕКСТ (v4.15, вне композита) ----------
