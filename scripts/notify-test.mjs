@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 process.env.NOTIFY_LLM_MAX_RETRIES = "0";
 process.env.NOTIFY_LLM_TIMEOUT_MS = "1500";
 for (const k of ["NOTIFY_MODEL", "NOTIFY_LLM_EFFORT", "NOTIFY_LLM_DAILY_USD", "ANTHROPIC_BASE_URL"]) delete process.env[k];
-const { CLOSE_OF, main, fromPageRaw, KIND_ORDER, detDiary, DIARY_DETS, pendingRuleNotes, diff: diffRaw, renderMessage, templateComment, fromSnapshotJSON, snapshotState, llmComments, sentKey, pruneSent, rememberRevised, appendTrend, appendChanges, significance, decisionChanges, thresholdFrom, humanRelease, releaseOf, pingMessage, HUMAN, MACRO_CADENCE,
+const { CLOSE_OF, main, fromPageRaw, KIND_ORDER, detDiary, DIARY_DETS, cardDiary, DIARY_CARDS, pendingRuleNotes, diff: diffRaw, renderMessage, templateComment, fromSnapshotJSON, snapshotState, llmComments, sentKey, pruneSent, rememberRevised, appendTrend, appendChanges, significance, decisionChanges, thresholdFrom, humanRelease, releaseOf, pingMessage, HUMAN, MACRO_CADENCE,
   canonicalize, decisionStatus, allocationFromDecision, buildLedger, ledgerChanged, formatLedger, readLedger, closeOn, snapshotSpx, spxSure, repairDiary, snapshotFunds, fundClosesOn, DIARY_FUNDS, RUNG_PCT, PAGE_EXTRACTOR,
   guardCheck, gParseBlocks, guardRecord, guardOpsTick, guardWeekOf } = await import("./notify.mjs");
 // Все события, которые за прогон тестов собрал diff(), — их рендер проверяет на стандарт сообщений
@@ -1044,6 +1044,25 @@ test("v5.4.1: дневник хранит состояния семи детек
   assert.ok(!ledgerChanged(l2, l3), "успокоение внутри сессии строку не переписывает");
   const l4 = buildLedger(l3, dec, { spx: 7710, now: 0 });
   assert.equal(l4.diary.find((x) => x.d === "2026-10-29").x, ".FwF..+", "без детекторов в прогоне поле сохраняется");
+});
+
+test("v6.0: дневник хранит баллы карточек за сессию — порядок тот же, что у страницы; одно их дрожание коммита не стоит", () => {
+  const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+  assert.deepEqual(JSON.parse(html.match(/const KCARDS=(\[[^\]]*\]);/)[1]), DIARY_CARDS, "порядок карточек в строке k у страницы и уведомителя");
+  const hist = JSON.parse(readFileSync(new URL("../docs/history.json", import.meta.url), "utf8"));
+  assert.ok(Object.values(hist.cards).every((x) => /^[0-4-]{28}$/.test(x.k) && Number.isFinite(x.dp)), "баллы карточек в docs/history.json");
+  assert.ok(hist.weekly.length > 1300 && hist.weekly.every((r) => r.length === 4 && [0, 1, 2].includes(r[2]) && Math.abs(r[1]) <= 100), "расчётная история");
+  const ind = (o = {}) => DIARY_CARDS.map((id) => ({ id, score: o[id] ?? 0 })).concat({ id: "tga", score: null });
+  const c1 = cardDiary(ind({ ig: 2, btc: -2 }), [{ pts: -10 }, { pts: 4 }, {}]);
+  assert.equal(c1.k.length, 28); assert.equal(c1.k[DIARY_CARDS.indexOf("ig")], "4"); assert.equal(c1.k[DIARY_CARDS.indexOf("btc")], "0"); assert.equal(c1.dp, -6);
+  assert.equal(cardDiary(ind().filter((i) => i.id !== "hy"), []).k[DIARY_CARDS.indexOf("hy")], "-", "нет карточки — «-»");
+  assert.equal(cardDiary([], []), null);
+  const dec = decisionOf({ rung: 1, since: "2026-10-29", dataAsOf: "2026-10-29" }), row = (l) => l.diary.find((x) => x.d === "2026-10-29");
+  const l0 = buildLedger(ledgerAt(1), dec, { spx: 7700, now: 0 }), l1 = buildLedger(l0, dec, { spx: 7700, cards: c1, now: 0 });
+  assert.ok(ledgerChanged(l0, l1), "строка без баллов дополняется"); assert.deepEqual([row(l1).k, row(l1).dp], [c1.k, -6]);
+  const l2 = buildLedger(l1, dec, { spx: 7700, cards: cardDiary(ind({ ig: 1 }), []), now: 0 });
+  assert.ok(!ledgerChanged(l1, l2), "другой балл карточки при том же общем — строка прежняя");
+  assert.equal(row(buildLedger(l1, dec, { spx: 7710, now: 0 })).k, c1.k, "прогон без карточек баллы не стирает");
 });
 
 test("v5.4.1: извлечение со страницы несёт компании новостных детекторов", () => {
