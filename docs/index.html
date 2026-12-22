@@ -145,6 +145,15 @@
   .trk.h i.l{transform:translateX(calc(-100% - 2px))} .trk.h i.r{transform:translateX(2px)}
   @media (max-width:560px){.ax{gap:5px 8px}.trk.h i{font-size:9px}}
   @media (prefers-reduced-motion:reduce){.trk u{transition:none}}
+  /* v5.9: «До переключения» — под полосами, на всю ширину карточки вердикта: слева пороги, справа сценарии */
+  .v-switch{display:grid;grid-template-columns:minmax(300px,1.1fr) 1fr;border-top:1.5px solid var(--line)}
+  .v-switch[hidden]{display:none}
+  .v-switch>div{padding:16px 24px 18px;min-width:0} .v-switch>div:first-child{border-right:1.5px solid var(--line)}
+  .v-switch h4{font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:var(--ink-soft);margin-bottom:7px}
+  .v-switch .hh-tab td:first-child,.v-switch .hh-tab th:first-child{padding-left:0}
+  .v-switch td.pos{color:var(--calm)} .v-switch td.neg{color:var(--fault)} .v-switch td.warn{color:var(--tension)}
+  .v-switch details>summary{cursor:pointer;font-size:12px;color:var(--ink-soft);padding:6px 0 2px}
+  .v-switch.solo{grid-template-columns:1fr} .v-switch.solo>div:first-child{border-right:none}
   .phase{margin-top:12px;font-size:13.5px;color:var(--ink-soft);line-height:1.5}
   .phase b{color:var(--ink)}
   .phase p{margin:0 0 7px}
@@ -342,6 +351,7 @@
   @media (max-width:760px){
     .v-body{grid-template-columns:1fr}
     .v-scale{border-right:none;border-bottom:1.5px solid var(--line)}
+    .v-switch{grid-template-columns:1fr} .v-switch>div:first-child{border-right:none;border-bottom:1.5px solid var(--line)} .v-switch>div{padding:14px 16px 16px}
     /* v4.13.5: на телефоне штамп прячем (та же дата есть в шапке «снимок сервера · ЧЧ:ММ») —
        без него ленте не нужен правый резерв, и вердикт занимает её целиком. */
     .v-tape{padding-right:26px}
@@ -425,6 +435,7 @@
       <div id="blockBars"></div>
     </div>
   </div>
+  <div class="v-switch" id="vSwitch" hidden></div>
   <details class="ai-box" id="aiBox"><summary>Спросить ИИ — разбор ситуации простыми словами</summary>
   <div class="ai-strip">
     <select id="aiProvider" class="ai-sel" title="Провайдер ИИ"></select>
@@ -2779,6 +2790,57 @@ const breakdownOf=(blocks,ind,data,scoreOf,dets)=>{
   return {rows,tw,dets:dl,det,blocksSum,total:blocksSum+det};
 };
 /* ⟦/BREAKDOWN-CORE⟧ */
+/* ---------- ДО ПЕРЕКЛЮЧЕНИЯ (v5.9, карточка вердикта) ----------
+   Пороги карточек (edge.at, рядом с зонами) и сдвиг общего балла, если показатель перейдёт ближайший из них вверх или вниз;
+   зону за порогом даёт та же zone(), что считает балл. Близость — расстояние, делённое на обычный месячный ход показателя.
+   Сценарии — накопительные ухудшения через движок страницы (simulate в compute): семьи, блоки, медленный балл и плавная
+   поправка паники. Карточка, которая уже хуже, чем в сценарии, остаётся как есть. На балл и долю блок не влияет.
+   Ядро исполняет scripts/edges-test.mjs. */
+/* ⟦EDGES-CORE⟧ */
+/* shiftOf(карточка, балл новой зоны) → сдвиг общего балла; переходы без сдвига не показываются */
+const edgeRows=(ind,data,shiftOf)=>{
+  const rows=[];
+  for(const i of ind){ const e=i.edge, r=data[i.id];
+    if(!e||i.info||!r||r.zi==null||!Number.isFinite(r.x)) continue;
+    const eps=e.mv*1e-6, to=(v,up)=>i.zone(v+(up?eps:-eps),r.c||{});
+    let hi=null, lo=null;
+    for(const v of e.at){ const up=r.x<v||(r.x===v&&to(v,false)===r.zi);      /* ровно на пороге: переход — туда, где зона другая */
+      if(up){ if(hi==null||v<hi) hi=v; } else if(lo==null||v>lo) lo=v; }
+    for(const [v,up] of [[hi,true],[lo,false]]){ if(v==null) continue;
+      const z=to(v,up), ds=z===r.zi?0:shiftOf(i,i.zones[z].s);
+      if(Math.abs(ds)>=0.05) rows.push({id:i.id,n:e.n,x:r.x,at:v,ds,near:Math.abs(v-r.x)/e.mv,e}); } }
+  return rows.sort((a,b)=>a.near-b.near);
+};
+/* баллы сценария; паника — термструктура за порогом 1,05 */
+const SCENARIOS=[
+  {n:"Паника на рынке",t:"S&P 500 к 200-дневной, его импульс, VIX и термструктура VIX — в худшей зоне",o:{spx:-2,spx_mom:-2,vix:-2,vixterm:-2}},
+  {n:"+ HY выше 450, рост больше 75 за месяц",o:{hy:-2,hy_mom:-2}},
+  {n:"+ IG 100–130",o:{ig:1}},
+  {n:"+ NFCI −0,3…0",o:{nfci:0}},
+  {n:"Рецессия без паники",t:"найм ниже нуля, правило Сам от 0,5, заявки +5%, SLOOS выше 40, HY выше 450 с ростом больше 75, IG 130–160",alone:true,o:{payrolls:-2,sahm:-2,claims:-2,sloos:-2,hy:-2,hy_mom:-2,ig:-1}}];
+/* накопительные подмены баллов: scores — текущие баллы карточек; лучше текущего сценарий не делает */
+const scenarioOver=(list,scores)=>{
+  let acc={}; return list.map(s=>{ if(s.alone) acc={}; acc={...acc,...s.o};
+    return Object.fromEntries(Object.entries(acc).filter(([k])=>scores[k]!=null).map(([k,v])=>[k,Math.min(v,scores[k])])); });
+};
+/* ⟦/EDGES-CORE⟧ */
+const edgeNum=(e,v,d)=>typoMinus((e.s&&v>0?"+":"")+fmt(v,d))+(e.u||"");
+/* «сейчас» и порог не должны выглядеть одинаково: 0,855 у порога 0,85 — на знак точнее */
+const edgeNow=r=>{let d=r.e.d; while(d<r.e.d+2&&fmt(r.x,d)===fmt(r.at,r.e.d>d?r.e.d:d)) d++; return edgeNum(r.e,r.x,d);};
+function renderSwitch(edges,scen){
+  const el=$("vSwitch"); if(!el) return;
+  el.hidden=!edges.length&&!scen; if(el.hidden){ el.innerHTML=""; return; }
+  const sn=v=>(v>0?"+":"−")+fmt(Math.abs(v),1);
+  const tr=r=>`<tr><td>${esc(r.n)}</td><td>${edgeNow(r)}</td><td>${edgeNum(r.e,r.at,r.e.d)}</td><td class="${r.ds>0?"pos":"neg"}">${sn(r.ds)}</td></tr>`;
+  const head='<thead><tr><th></th><th>сейчас</th><th>порог</th><th title="на столько сдвинется общий балл, если показатель перейдёт порог">сдвиг балла</th></tr></thead>';
+  const top=edges.slice(0,8), rest=edges.slice(8), open=!!el.querySelector("details[open]");
+  el.className="v-switch"+(scen?"":" solo");
+  el.innerHTML=`<div><h4 title="ближайшие пороги карточек; порядок — по расстоянию в обычных месячных ходах показателя">До переключения</h4><table class="hh-tab">${head}<tbody>${top.map(tr).join("")}</tbody></table>`
+    +(rest.length?`<details${open?" open":""}><summary>ещё ${plural(rest.length,"порог","порога","порогов")}</summary><table class="hh-tab">${head}<tbody>${rest.map(tr).join("")}</tbody></table></details>`:"")+"</div>"
+    +(scen?`<div><h4 title="расчёт движком панели от сегодняшних данных; строки с «+» добавляются к предыдущим">Что увело бы долю на 50%</h4><table class="hh-tab"><thead><tr><th></th><th>общий балл</th><th>доля</th></tr></thead><tbody>${
+      scen.map(s=>`<tr><td${s.t?` title="${esc(s.t)}"`:""}>${esc(s.n)}</td><td>${sn(s.score)}</td><td class="${s.pct===100?"pos":s.pct===50?"warn":"neg"}">${s.pct}%</td></tr>`).join("")}</tbody></table></div>`:"");
+}
+
 /* v5.4.1: журнал срабатываний детекторов. Эпизод — подряд идущие сессии дневника, где детектор в НАБЛЮДЕНИИ или
    СРАБОТАЛ (поле x строки дневника пишет уведомитель: семь символов, максимум за сессию). S&P через 21 и 63 сессии —
    по закрытиям дневника от первой сессии эпизода; пусто, пока сессий не набралось. До v5.4.1 состояний в дневнике
@@ -2860,7 +2922,7 @@ function renderEpisodes(){
 }
 const FAMNAME={"plumb|price":"цена фондирования (SOFR, SRF, вола ставок)","plumb|qty":"объём ликвидности (баланс ФРС, резервы, RRP)",
   "credit|hy":"HY-спред (уровень и импульс)","market|spx":"тренд S&P 500"};
-const shortName=n=>String(n).replace(/\s*\(.*?\)\s*/g," ").replace(/\s+/g," ").trim();
+const shortName=n=>String(n).replace(/\s*\(.*?\)\s*/g," ").replace(/\s+/g," ").replace(/ ,/g,",").trim();
 const famLabel=(bid,f)=>FAMNAME[bid+"|"+f.key]||shortName(f.cards[0].name);
 const FREEZE_DET={d_fund:"Фондинг",d_capex:"Капекс",d_bdc:"Стресс BDC"};
 const DET_WORD={fired:"сработал",watch:"наблюдение",good:"активен",calm:"спокоен"};
@@ -3944,6 +4006,26 @@ function aggregate(over){
     acc+=avg/2*100*BLOCKS[bid].w; tw+=BLOCKS[bid].w; }
   return {composite: tw?acc/tw:0};
 }
+/* v5.9: два измерения и рубильник — функциями: их же исполняют сценарии «Что увело бы долю на 50%».
+   Опережающие (куда клонится) и подтверждающие (условия сейчас) считаются тоже по семьям (семья делится на
+   lead/coin-половины) — иначе родственные индикаторы голосовали бы дважды именно в гейте. */
+function leadCoin(over){
+  const gf={};
+  IND.forEach(i=>{const r=state.data[i.id];if(!r||r.zi==null||i.info)return;
+    const k=(i.family||i.id)+"|"+(i.lead?"L":"C");
+    (gf[k]=gf[k]||{lead:!!i.lead,arr:[]}).arr.push((over&&over[i.id]!=null)?over[i.id]:scoreOf(i,r));});
+  let lS=0,lN=0,cS=0,cN=0;
+  Object.values(gf).forEach(g=>{
+    const m=g.arr.reduce((a,v)=>a+v,0)/g.arr.length;
+    if(g.lead){lS+=m;lN++;}else{cS+=m;cN++;}});
+  return {lead:lN?lS/lN/2*100:0, coin:cN?cS/cN/2*100:0};
+}
+/* Рубильник: совпадение жёстких сигналов «проверки кэшем» — защита независимо от суммы баллов.
+   v5.0: путь «фондинг + одна новостная нога» требует УСТОЙЧИВОГО фондингового стресса (≥2 дня из 3 или
+   средний спред за 3 дня >10 б.п.) либо жёсткого рыночного подтверждения. Раньше хватало однодневного
+   принта SRF на конце месяца и одного заголовка — и 0% запирался на недели. Два остальных пути проверены
+   бэктестом и не менялись. */
+const overrideOf=(F,persistent,hard)=>!!((F.fund&&(persistent||hard>=1)&&(F.capex||F.bdc))||(F.capex&&F.bdc&&hard>=1)||(F.fund&&hard>=2));
 function compute(){
   const detLines=evalDetectors();
   const contrib=[];let totalW=0,acc=0;
@@ -3974,31 +4056,13 @@ function compute(){
   let score= totalW? acc/totalW:0;
   score=Math.max(-100,Math.min(100,score+state.detPts));
 
-  /* два измерения: опережающие (куда клонится) и подтверждающие (условия сейчас).
-     Считаются тоже по семьям (семья делится на lead/coin-половины) — иначе
-     родственные индикаторы (netliq и TGA) голосовали бы дважды именно в гейте. */
-  const gf={};
-  IND.forEach(i=>{const r=state.data[i.id];if(!r||r.zi==null||i.info)return;
-    const k=(i.family||i.id)+"|"+(i.lead?"L":"C");
-    (gf[k]=gf[k]||{lead:!!i.lead,arr:[]}).arr.push(scoreOf(i,r));});
-  let lS=0,lN=0,cS=0,cN=0;
-  Object.values(gf).forEach(g=>{
-    const m=g.arr.reduce((a,v)=>a+v,0)/g.arr.length;
-    if(g.lead){lS+=m;lN++;}else{cS+=m;cN++;}});
-  const leadScore=lN?lS/lN/2*100:0, coinScore=cN?cS/cN/2*100:0;
+  const {lead:leadScore,coin:coinScore}=leadCoin();
   state.leadScore=leadScore;state.coinScore=coinScore;
 
-  const hardMarket=(((state.hyLevel??0)>450&&(state.hyChg??0)>75)?1:0)+((state.jpyUnwind)?1:0)+(((state.vix??0)>35)?1:0)+(((state.rateVol??0)>10)?1:0);
+  const hardRest=((state.jpyUnwind)?1:0)+(((state.vix??0)>35)?1:0)+(((state.rateVol??0)>10)?1:0);
+  const hardMarket=(((state.hyLevel??0)>450&&(state.hyChg??0)>75)?1:0)+hardRest;
   const F=state.detFired||{};
-  /* Рубильник: совпадение жёстких сигналов «проверки кэшем» — защита независимо от суммы баллов.
-     v5.0: путь «фондинг + одна новостная нога» требует УСТОЙЧИВОГО фондингового стресса (≥2 дня из 3 или
-     средний спред за 3 дня >10 б.п.) либо жёсткого рыночного подтверждения. Раньше хватало однодневного
-     принта SRF на конце месяца и одного заголовка — и 0% запирался на недели. Два остальных пути проверены
-     бэктестом и не менялись. */
-  const fundStrong= !!F.fund && (!!state.fundPersistent || hardMarket>=1);
-  const override= (fundStrong&&(F.capex||F.bdc))
-               || (F.capex&&F.bdc&&hardMarket>=1)
-               || (F.fund&&hardMarket>=2);
+  const override=overrideOf(F,state.fundPersistent,hardMarket);
 
   const total=IND.filter(i=>!i.optional&&!i.info).length;
   const got=IND.filter(i=>!i.optional&&!i.info&&state.data[i.id]&&state.data[i.id].zi!=null).length;
@@ -4178,6 +4242,27 @@ function compute(){
      в обёртке: сбой витрины не должен задеть решение (state.decision пишется ниже) */
   try{ if(BD) renderBars(BD,{score,lead:leadScore,T1,T2,LOW,LOWLEAD,override,noData,got,total,cur,raw,pend,holdNote,frozen:frozenFor(cur),PCT,data:state.data}); }
   catch(e){ dbg("полосы блоков",String(e&&e.message||e)); }
+
+  /* v5.9: «До переключения» — пороги карточек и сценарии. Доля сценария — ступень модели, когда сигнал удержится (по одной
+     ступени за сессию, с запасом ±3). Плюс «Разворота ФРС» и «Триады разворота» в стрессе гаснет: их условия — спокойный кредит */
+  state.switch=null;
+  try{
+    if(!override&&!noData){
+      const base=aggregate({}).composite, scores=Object.fromEntries(IND.filter(i=>!i.info&&state.data[i.id]&&state.data[i.id].zi!=null).map(i=>[i.id,scoreOf(i,state.data[i.id])]));
+      const edges=edgeRows(IND,state.data,(i,s)=>aggregate({[i.id]:s}).composite-base);
+      const otherDets=DETECTORS.reduce((a,d)=>a+(d.id==="d_panic"?0:Math.min(0,(d.last||{}).pts||0)),0);
+      const simulate=o=>{
+        const slow=slowOf(BLOCKS,IND,state.data,(i,r)=>o[i.id]??scoreOf(i,r)).score, term=o.vixterm===-2?Math.max(state.vixTerm??0,PANIC.term):state.vixTerm;
+        const sc=Math.max(-100,Math.min(100,aggregate(o).composite+otherDets+panicOf(state.vix,term,slow).pts)), l=leadCoin(o).lead;
+        let r=cur; while(r>0&&passDn(sc,l,r)) r--;
+        if(overrideOf(F,state.fundPersistent,hardRest+(o.hy===-2&&o.hy_mom===-2?1:0))) r=0;
+        return {score:sc,pct:PCT[r]};
+      };
+      const over=scenarioOver(SCENARIOS,scores);
+      state.switch={edges,scen:cur===2?SCENARIOS.map((s,k)=>({n:s.n,t:s.t||"",...simulate(over[k])})):null};
+    }
+    renderSwitch(state.switch?state.switch.edges:[],state.switch?state.switch.scen:null);
+  }catch(e){ dbg("до переключения",String(e&&e.message||e)); }
 
   /* v5.5: поправка владельца — действующая доля = min(модель, поправка); модель, память ступени и балл прежние */
   const own=ownerOf(state.ownerCfg,etToday());
@@ -4482,6 +4567,9 @@ function buildSnapshot(){
       ...(d.insider?{insider_rule:"правило всплеска покупок инсайдеров (включено владельцем): "+d.insider.share+"% нормы с "+d.insider.since+" по "+d.insider.until+" после месяца со всплеском "+d.insider.month+" (z "+d.insider.z+"); доля после правила "+d.insider.eff+"%, доля модели "+d.pct+"%"+(d.owner?"; поправка владельца старше правила, итоговая доля "+d.insider.final+"%":"")+"; с начала окна "+(d.insider.delta>0?"+":"")+d.insider.delta+" п.п. к модели"}:{}),
       what_changes:(($("vPhase").innerText.match(/Что изменит решение\.\s*([^\n]+)/)||[])[1]||""),
       ladder:"100% при общем балле ≥ −10 · 50% при −30…−10 · 0% ниже −30 при опережающих ≤ −10; запас ±3, подтверждение следующей сессией; рубильник — сразу 0%"};})(),
+    /* v5.9: «До переключения» — ближайшие пороги карточек и сценарии */
+    ...(state.switch?{to_switch:{nearest_thresholds:state.switch.edges.slice(0,12).map(r=>r.n+": сейчас "+edgeNow(r)+", порог "+edgeNum(r.e,r.at,r.e.d)+", сдвиг общего балла "+(r.ds>0?"+":"−")+fmt(Math.abs(r.ds),1)),
+      ...(state.switch.scen?{what_would_cut_share_to_50:state.switch.scen.map(s=>s.n+(s.t?" ("+s.t+")":"")+": общий балл "+(s.score>0?"+":"−")+fmt(Math.abs(s.score),1)+", доля "+s.pct+"%")}:{})}}:{}),
     verdict:$("vWord").textContent, composite_score:tileOr("score","vScore"), block_scores:blockScores,
     leading_score:tileOr("lead","vLead"), confirming_score:tileOr("coin","vCoin"),
     detectors_adjustment:tileOr("det","vDet"), data_coverage:$("vCover").textContent,
