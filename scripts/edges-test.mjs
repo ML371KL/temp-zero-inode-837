@@ -73,10 +73,12 @@ test("22.12.2026: балл +19,01 и сдвиги за порогом — как
   const R = rowsNow(), ds = (id, at) => { const r = R.find((x) => x.id === id && x.at === at); assert.ok(r, id + " " + at); return r1(r.ds); };
   assert.deepEqual([ds("ig", 100), ds("nfci", -0.3), ds("hy", 450), ds("hy", 350), ds("reserves", 9), ds("spx", 0), ds("vixterm", 0.85)], [-4.2, -4.2, -2.1, 4.2, -1.4, 5, -3.3]);
 });
-test("строки: только соседние пороги, без нулевых сдвигов, ближайшие — первыми", () => {
+test("строки: только соседние пороги, без нулевых сдвигов; выше — близкие с большим сдвигом", () => {
   const R = rowsNow();
   for (const r of R) { assert.ok(Math.abs(r.ds) >= 0.05); assert.ok(R.filter((x) => x.id === r.id).length <= 2); }
-  assert.deepEqual(R.map((r) => r.near), R.map((r) => r.near).slice().sort((a, b) => a - b));
+  const top = R.map((r) => Math.abs(r.ds) / (1 + r.near)), pos = (id, at) => R.findIndex((r) => r.id === id && r.at === at);
+  assert.deepEqual(top, top.slice().sort((a, b) => b - a));
+  assert.ok(pos("ig", 100) < 8 && pos("hy", 350) < 8, "IG 100 и HY 350 — среди видимых строк");
   assert.ok(!R.some((r) => r.id === "rrp" && r.at === 50), "RRP 50 балла не меняет — строки нет");
   assert.ok(!R.some((r) => r.id === "stagf"), "рынок растёт — порог стагфляции балла не меняет");
   assert.ok(R.find((r) => r.id === "ig").near < 1 && R.find((r) => r.id === "nfci").near > 4);
