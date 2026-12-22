@@ -81,6 +81,30 @@ const CBOE_COR1M_URL="https://cdn.cboe.com/api/global/us_indices/daily_prices/CO
 /* v5.5: избыточная премия облигаций ФРС (EBP, Gilchrist–Zakrajšek) — месячный CSV с 1973 года, лаг ~месяц.
    В снимок — только [дата, ebp] (~15 КБ); справка к карточке расслоения кредита, в балл не идёт */
 const FRB_EBP_URL="https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv";
+/* v5.9: доходности — с treasury.gov в вечер сессии. FRED отдаёт H.15 на следующий день (медиана 24 часа), а это тот же ряд:
+   за 14 дней декабря 2026 года — ни одного расхождения. Точки Минфина ставятся ТОЛЬКО на даты новее последнего значения
+   FRED; когда FRED догоняет, его точка встаёт на место такой же — пересмотра уведомления не видят. */
+const UST_COL={DGS2:["nominal","2 Yr"],DGS10:["nominal","10 Yr"],DFII10:["real","10 YR"]};
+const ustURL=(kind,ym)=>"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"+ym.slice(0,4)+"/"+ym
+  +"?type=daily_treasury_"+(kind==="real"?"real_yield_curve":"yield_curve")+"&field_tdr_date_value_month="+ym+"&page&_format=csv";
+/* CSV Минфина → {колонка: [[ГГГГ-ММ-ДД, доходность]]}; не CSV или нет нужной колонки — ошибка, а не пустой ряд */
+function parseUST(csv,cols){
+  const lines=String(csv).trim().split(/\r?\n/), cell=l=>l.split(",").map(x=>x.trim().replace(/^"|"$/g,"")), h=cell(lines[0]), out={};
+  for(const c of cols){ const i=h.indexOf(c); if(h[0]!=="Date"||i<0) throw new Error("нет колонки «"+c+"»");
+    out[c]=lines.slice(1).map(cell).map(r=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(r[0]||""), v=r[i]===""?NaN:Number(r[i]);
+      return m&&v>-5&&v<25?[m[3]+"-"+m[1]+"-"+m[2],v]:null;}).filter(Boolean); }
+  return out;
+}
+/* наблюдения FRED (по убыванию даты) + точки Минфина новее последнего значения FRED; прежние точки Минфина из прошлого
+   снимка (src:"ust") переживают сбой сайта, иначе дата карточки откатывалась бы на сутки назад */
+function addUST(obs,rows,prevObs){
+  const last=(obs.find(o=>o.value!==".")||{}).date||"", by=new Map();
+  for(const o of prevObs||[]) if(o.src==="ust"&&o.date>last) by.set(o.date,Number(o.value));
+  for(const [d,v] of rows||[]) if(d>last) by.set(d,v);
+  if(!last||!by.size) return obs;
+  const add=[...by].sort((a,b)=>a[0]<b[0]?1:-1).map(([date,v])=>({date,value:String(v),src:"ust"}));
+  return [...add,...obs.filter(o=>!by.has(o.date))];
+}
 /* ленивые резервы — добираются, если упал первичный путь */
 /* v5.0: резерв SRF — RPONTTLD (все виды обеспечения), а не RPONTSYD (только казначейские): в стрессовые
    дни заметная часть обращений идёт под MBS — 31.10.2025 это 50,35 против 29,4 млрд */
@@ -575,6 +599,21 @@ async function main(){
   { const vp=vixPair(R["stq:^vix"],R["stq:^vix3m"],prevSnap&&prevSnap.responses&&prevSnap.responses["cboe:vixpair"],Date.now());
     if(vp&&valid("cboe:vixpair",vp)) R["cboe:vixpair"]=vp; }
 
+  /* ── v5.9: доходности Минфина (UST_COL). Первые 10 дней месяца нужен и прошлый месяц; страницы нового месяца до первой
+     публикации нет (404) — в эти дни это не сбой. Точки ставятся ниже, после слияния с прошлым снимком. ── */
+  const UST={};
+  { const et=etClock(Date.now()).day, dd=+et.slice(8), prevM=new Date(Date.UTC(+et.slice(0,4),+et.slice(5,7)-2,1)).toISOString().slice(0,7);
+    const months=[et.slice(0,7),...(dd<=10?[prevM]:[])].map(m=>m.replace("-",""));
+    for(const kind of ["nominal","real"]){
+      if(late()){ failed.push("ust:"+kind+" — пропущен: дедлайн сборки"); continue; }
+      const keys=Object.keys(UST_COL).filter(k=>UST_COL[k][0]===kind);
+      try{ for(let i=0;i<months.length;i++){
+        let csv; try{ csv=await getTEXT(ustURL(kind,months[i])); }catch(e){ if(i===0&&dd<=5&&/HTTP 404/.test(String(e&&e.message))) continue; throw e; }
+        const p=parseUST(csv,keys.map(k=>UST_COL[k][1]));
+        for(const k of keys) (UST[k]=UST[k]||[]).push(...p[UST_COL[k][1]]);
+      } }catch(e){ failed.push("ust:"+kind+" — "+(e&&e.message||e)); }
+    } }
+
   /* ── слияние с последним удачным снимком: сбой источника ≠ дырка на сайте ──
      v4.9: критерий здоровья fredOk считается ДО подкладок (раньше протухший ключ FRED
      вечно публиковал стареющие данные «успешно»); возраст подкладки меряется от ПЕРВОГО
@@ -610,6 +649,10 @@ async function main(){
       }
     }
   }catch(e){console.log("merge с прошлым снимком пропущен:",String(e&&e.message||e));}
+  for(const k of Object.keys(UST_COL)){                  /* v5.9: точки Минфина поверх ряда FRED — и поверх подложенного из прошлого снимка */
+    const j=R["fred:"+k], pj=prevSnap&&prevSnap.responses&&prevSnap.responses["fred:"+k];
+    if(j&&Array.isArray(j.observations)) R["fred:"+k]={...j,observations:addUST(j.observations,UST[k],pj&&pj.observations)};
+  }
   /* v4.9: слой fh:newsHit не проходит через put()/failed — наследуем его явно при сбое
      Finnhub (иначе один неудачный запуск стирал накопленное 14-дневное окно детекторов) */
   try{
