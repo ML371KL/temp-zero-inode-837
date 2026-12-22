@@ -208,6 +208,25 @@ try {
 assert.match(r.calm.small, /^\d+%$/); assert.equal(r.calm.note, false); assert.equal(r.calm.size[0], r.calm.size[1], "риск по модели и по истории — одним кеглем");
     assert.equal(r.panic.small, r.calm.small, "частота по истории — по баллу без поправки паники"); assert.equal(r.panic.note, want > 0, "пометка «без поправки паники»");
   });
+  await test("v6.0.1: вердикт говорит, что видит панель, а не куда пойдёт рынок; виден и на телефоне", async () => {
+    const r = await page.evaluate(() => {
+      const keep = [state.vix, state.vixTerm], rec = () => { const d = state.decision, F = state.detFired || {}, el = document.querySelector("#actionStrip .as-act");
+        return { a: d.action, shown: !!el && el.innerText.includes(d.action) && getComputedStyle(el).display !== "none", c: d.composite, pts: state.panicPts, plain: d.rung === 2 && d.pend == null && !d.override && !d.noData && !d.frozen, det: !!(F.fund || F.capex || F.bdc) }; };
+      state.vix = 18; state.vixTerm = 0.9; compute(); const calm = rec();
+      state.vix = 36; state.vixTerm = 1.2; compute(); const panic = rec();
+      [state.vix, state.vixTerm] = keep; compute(); return { calm, panic };
+    });
+    for (const [k, x] of Object.entries(r)) {
+      assert.ok(x.shown, k + ": вердикт не показан"); assert.doesNotMatch(x.a, /полную долю/);
+      if (!x.plain || / → \d+% нормы/.test(x.a)) continue;
+      const want = x.c < -10 || x.det ? /^Риск вырос, но до порога/ : x.pts ? /^На рынке паника, но кредит и экономика держатся — 100% нормы/ : /^Кризиса не видно — 100% нормы\. Обычная коррекция на 10–15% возможна\.$/;
+      assert.match(x.a, want, k + ": " + JSON.stringify(x));
+    }
+    await page.setViewport({ width: 375, height: 800 });
+    const phone = await page.evaluate(() => { const e = document.querySelector("#actionStrip .as-act"), b = e.getBoundingClientRect(); return { h: b.height, over: document.documentElement.scrollWidth - innerWidth }; });
+    await page.setViewport({ width: 1280, height: 900 });
+    assert.ok(phone.h > 10 && phone.over <= 0, "на телефоне: " + JSON.stringify(phone));
+  });
   await test("v5.4: новостные детекторы считают только отступления; заморозку дают только сработавшие", async () => {
     const r = await page.evaluate(() => {
       const last = id => (DETECTORS.find(d => d.id === id) || {}).last || {};
