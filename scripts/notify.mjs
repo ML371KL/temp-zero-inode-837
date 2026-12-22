@@ -926,6 +926,39 @@ const snapshotSpx = (snap) => {
   return y.length && end(y) >= end(f) ? y : f;
 };
 
+/* v5.9: сверка прошлых строк дневника. До v5.9 строка писалась по первому пришедшему ряду (часто VIX), а закрытие S&P в ней
+   не исправлялось: 5 строк из 56 несли чужую цену, строка 26.11.2026 стояла на День благодарения с числами 25.11. Строка
+   исправляется, только когда Yahoo и FRED согласны: одно закрытие (до 0,01%) — цена; «.» у FRED и нет свечи у Yahoo —
+   торгов не было, строка получает дату прошлой сессии, а если у той сессии строка уже есть — убирается. Правит сам
+   писатель на каждом прогоне; когда всё сходится, дневник не меняется. */
+function spxSure(snap) {
+  const yahoo = new Map(snapshotYahooSpx(snap).map((p) => [p.d, p.v])), close = new Map(), closed = new Set();
+  const days = [...yahoo.keys()].sort();
+  for (const o of snap?.responses?.["fred:SP500"]?.observations || []) {
+    if (!isDay(o?.date) || !days.length || o.date < days[0]) continue;
+    const y = yahoo.get(o.date), f = Number(o.value);
+    if (o.value === "." && y === undefined) closed.add(o.date);
+    else if (finite(f) && y > 0 && Math.abs(y / f - 1) <= 1e-4) close.set(o.date, y);
+  }
+  return { days, close, closed };
+}
+function repairDiary(diary, sure) {
+  if (!sure || !sure.days.length) return diary;
+  const have = new Set(diary.map((x) => x.d)), out = [];
+  for (const x of diary) {
+    let row = x;
+    if (sure.closed.has(row.d)) {
+      const prev = sure.days.filter((d) => d < row.d).pop();
+      if (prev && have.has(prev)) continue;
+      if (prev) { row = { ...row, d: prev }; have.add(prev); }
+    }
+    const v = sure.close.get(row.d);
+    if (finite(v) && !(finite(row.spx) && Math.abs(row.spx / v - 1) <= 1e-4)) row = { ...row, spx: v };
+    out.push(row);
+  }
+  return out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+}
+
 // v5.1: закрытия индексных фондов рядом с S&P — живая проверка детектора капекса по индексам.
 // Короткие поля по образцу spx; строка без них (старые записи, сбой источника) читается как раньше,
 // поэтому неизвестное значение в строку не пишется вовсе, а не пишется null.
@@ -961,14 +994,14 @@ const fundClosesOn = (pagePoints, snapPoints, day) =>
 
 // Следующая версия журнала. Смена записывается, когда ступень в памяти ИЗМЕНИЛАСЬ против прошлого
 // журнала; строка дневника — одна на сессию данных, свежий прогон её переписывает.
-function buildLedger(prev, dec, { snapshotAt = "", spx = null, funds = null, dets = null, now = Date.now() } = {}) {
+function buildLedger(prev, dec, { snapshotAt = "", spx = null, funds = null, dets = null, sure = null, now = Date.now() } = {}) {
   const prevMem = validMemory(prev?.memory) ? prev.memory : null;
   const mem = dec.memory;
   const transitions = (Array.isArray(prev?.transitions) ? prev.transitions : []).filter((t) => isDay(t?.d) && isRung(t.from) && isRung(t.to));
   if (prevMem && mem.rung !== prevMem.rung) {
     transitions.push({ d: isDay(mem.since) ? mem.since : dec.dataAsOf, from: prevMem.rung, to: mem.rung, composite: round(dec.composite, 1) });
   }
-  let diary = (Array.isArray(prev?.diary) ? prev.diary : []).filter((x) => isDay(x?.d));
+  let diary = repairDiary((Array.isArray(prev?.diary) ? prev.diary : []).filter((x) => isDay(x?.d)), sure);
   // Сессия без данных в дневник не идёт: её композит посчитан по неполному набору и судить по нему
   // решения нечестно.
   if (isDay(dec.dataAsOf) && !dec.noData) {
@@ -999,7 +1032,9 @@ function buildLedger(prev, dec, { snapshotAt = "", spx = null, funds = null, det
     // балл на ≥1 пункт или риск просадки на ≥1 п.п. Внутри дня балл дрожит на десятые от
     // интрадей-котировок, и без порога ветка ledger получала бы коммит почти на каждый такт снимка.
     const material = !old || old.r !== row.r || old.g !== row.g || !finite(old.c) || Math.abs(old.c - row.c) >= 1
-      || !finite(old.p) || !finite(row.p) || Math.abs(old.p - row.p) >= 0.01 || (old.spx == null && row.spx != null)
+      || !finite(old.p) || !finite(row.p) || Math.abs(old.p - row.p) >= 0.01
+      // v5.9: и когда закрытие S&P за сессию появилось или исправилось — на нём считаются «S&P через 21 и 63 сессии»
+      || (finite(row.spx) && old.spx !== row.spx)
       // v5.8.2: и когда закрытие фонда за сессию данных исправилось — пустая свеча Yahoo давала закрытие прошлой сессии
       || Object.keys(DIARY_FUNDS).some((k) => finite(row[k]) && old[k] !== row[k])
       || ["x", "xc", "xb"].some((k) => (old[k] || "") !== (row[k] || "")) || old.o !== row.o || old.i !== row.i;
@@ -1047,7 +1082,7 @@ const ledgerChanges = (transitions) =>
 
 // Решение страницы → доля для уведомлений и следующая версия журнала. Меняет panel на месте.
 // Страница без state.decision (до выхода v5) — переходный режим: доля из полосы, журнал не пишется.
-function canonicalize(panel, prevLedger, { snapshotAt = "", spx = null, funds = null, now = Date.now() } = {}) {
+function canonicalize(panel, prevLedger, { snapshotAt = "", spx = null, funds = null, sure = null, now = Date.now() } = {}) {
   const dec = panel.decision;
   if (!dec) {
     console.log("::warning::страница не публикует state.decision — доля читается по-старому из полосы, журнал решений не пишется");
@@ -1081,7 +1116,7 @@ function canonicalize(panel, prevLedger, { snapshotAt = "", spx = null, funds = 
     console.log(`::warning::у решения нет даты данных (dataAsOf=${dec.dataAsOf ?? "—"}) — журнал не пишется`);
     return { ledger: null, changed: false };
   }
-  const ledger = buildLedger(prevLedger, dec, { snapshotAt, spx, funds, dets: detDiary(panel.detectors), now });
+  const ledger = buildLedger(prevLedger, dec, { snapshotAt, spx, funds, sure, dets: detDiary(panel.detectors), now });
   if (panel.allocation) panel.allocation.changes = ledgerChanges(ledger.transitions);
   return { ledger, changed: ledgerChanged(prevLedger, ledger) };
 }
@@ -3191,16 +3226,14 @@ async function main(io = {}) {
   let ledgerNext = null;
   let ledgerDirty = false;
   if (panel.source === "page") {
-    // Время снимка и закрытие S&P страница обычно отдаёт сама; локальный снимок — запасной путь.
+    // Время снимка и закрытия сессии страница обычно отдаёт сама; локальный снимок — запасной путь и (v5.9) два ряда
+    // S&P, по которым сверяются прошлые строки дневника.
     const day = panel.decision?.dataAsOf;
-    const fundsGap = Object.keys(DIARY_FUNDS).some((k) => closeOn(panel.fund_points?.[k], day) === null);
-    const snap = !panel.snapshot_at || closeOn(panel.spx_points, day) === null || fundsGap
-      ? (io.panel ? io.snapshot ?? null : await readJSON(PAGE_DIR ? join(PAGE_DIR, "snapshot.json") : SNAPSHOT_PATH))
-      : null;
+    const snap = io.panel ? io.snapshot ?? null : await readJSON(PAGE_DIR ? join(PAGE_DIR, "snapshot.json") : SNAPSHOT_PATH);
     panel.snapshot_at = panel.snapshot_at || snap?.generated_at || "";
     const spx = closeOn(panel.spx_points, day) ?? closeOn(snapshotSpx(snap), day);
     const funds = fundClosesOn(panel.fund_points, snapshotFunds(snap), day);
-    ({ ledger: ledgerNext, changed: ledgerDirty } = canonicalize(panel, prevLedger, { snapshotAt: panel.snapshot_at, spx, funds }));
+    ({ ledger: ledgerNext, changed: ledgerDirty } = canonicalize(panel, prevLedger, { snapshotAt: panel.snapshot_at, spx, funds, sure: spxSure(snap) }));
     const d = panel.decision;
     if (d) console.log(`решение страницы: ${d.regimeWord || d.regime || "—"} · ступень ${d.rung} (${d.pct}%) · сырая ${d.raw} · данные на ${d.dataAsOf || "—"} · источник ${d.source || "—"} · прошлая ступень журнала ${validMemory(prevLedger?.memory) ? prevLedger.memory.rung : "нет (первый прогон)"}`);
   }
@@ -3384,4 +3417,4 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
 }
 
 export { fmtNum, ruMoment, typo, PANEL_TAG, PANEL_URL, LLM_SYSTEM, CLOSE_OF, main, fromPageRaw, KIND_ORDER, detDiary, DIARY_DETS, pendingRuleNotes, RULE_NOTES, diff, renderMessage, templateComment, fromSnapshotJSON, snapshotState, llmComments, sentKey, pruneSent, rememberRevised, appendTrend, appendChanges, significance, decisionChanges, thresholdFrom, humanRelease, releaseOf, pingMessage, HUMAN, MACRO_CADENCE, guardCheck, gParseBlocks, guardReview, guardRecord, guardOpsTick, guardWeekLine, guardWeekOf, guardAccessProblem,
-  canonicalize, decisionStatus, allocationFromDecision, buildLedger, ledgerChanged, formatLedger, readLedger, closeOn, snapshotSpx, snapshotFunds, fundClosesOn, DIARY_FUNDS, RUNG_PCT, REGIME_WORD, PAGE_EXTRACTOR };
+  canonicalize, decisionStatus, allocationFromDecision, buildLedger, ledgerChanged, formatLedger, readLedger, closeOn, snapshotSpx, spxSure, repairDiary, snapshotFunds, fundClosesOn, DIARY_FUNDS, RUNG_PCT, REGIME_WORD, PAGE_EXTRACTOR };

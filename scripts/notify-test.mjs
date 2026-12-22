@@ -10,7 +10,7 @@ process.env.NOTIFY_LLM_MAX_RETRIES = "0";
 process.env.NOTIFY_LLM_TIMEOUT_MS = "1500";
 for (const k of ["NOTIFY_MODEL", "NOTIFY_LLM_EFFORT", "NOTIFY_LLM_DAILY_USD", "ANTHROPIC_BASE_URL"]) delete process.env[k];
 const { CLOSE_OF, main, fromPageRaw, KIND_ORDER, detDiary, DIARY_DETS, pendingRuleNotes, diff: diffRaw, renderMessage, templateComment, fromSnapshotJSON, snapshotState, llmComments, sentKey, pruneSent, rememberRevised, appendTrend, appendChanges, significance, decisionChanges, thresholdFrom, humanRelease, releaseOf, pingMessage, HUMAN, MACRO_CADENCE,
-  canonicalize, decisionStatus, allocationFromDecision, buildLedger, ledgerChanged, formatLedger, readLedger, closeOn, snapshotSpx, snapshotFunds, fundClosesOn, DIARY_FUNDS, RUNG_PCT, PAGE_EXTRACTOR,
+  canonicalize, decisionStatus, allocationFromDecision, buildLedger, ledgerChanged, formatLedger, readLedger, closeOn, snapshotSpx, spxSure, repairDiary, snapshotFunds, fundClosesOn, DIARY_FUNDS, RUNG_PCT, PAGE_EXTRACTOR,
   guardCheck, gParseBlocks, guardRecord, guardOpsTick, guardWeekOf } = await import("./notify.mjs");
 // Все события, которые за прогон тестов собрал diff(), — их рендер проверяет на стандарт сообщений
 // последний тест файла («единый стиль: каждое событие прогона тестов…»).
@@ -1040,9 +1040,9 @@ test("v5.4.1: дневник хранит состояния семи детек
   const r2 = l2.diary.find((x) => x.d === "2026-10-29");
   assert.deepEqual([r2.x, r2.xc, r2.xb], [".FwF..+", "MSFT/cut,META/dc", "OBDC/gate"]);
   assert.ok(ledgerChanged(l1, l2), "новое состояние детектора — существенное изменение журнала");
-  const l3 = buildLedger(l2, dec, { spx: 7712, dets: detDiary(dets()), now: 0 });
+  const l3 = buildLedger(l2, dec, { spx: 7710, dets: detDiary(dets()), now: 0 });
   assert.ok(!ledgerChanged(l2, l3), "успокоение внутри сессии строку не переписывает");
-  const l4 = buildLedger(l3, dec, { spx: 7712, now: 0 });
+  const l4 = buildLedger(l3, dec, { spx: 7710, now: 0 });
   assert.equal(l4.diary.find((x) => x.d === "2026-10-29").x, ".FwF..+", "без детекторов в прогоне поле сохраняется");
 });
 
@@ -1479,6 +1479,54 @@ test("дневник: исправленное закрытие фонда пе�
   const fixed = buildLedger(l1, decisionOf({ rung: 2, dataAsOf: "2026-10-01" }), { spx: 7666.45, funds: { ...FUNDS, qqq: 606.5 } });
   assert.equal(ledgerChanged(l1, fixed), true, "закрытие прошлой сессии под датой этой заменяется настоящим");
   assert.deepEqual([fixed.diary[0].qqq, fixed.diary[0].iwm, fixed.diary[0].dia], [606.5, 241.07, 455.12]);
+});
+
+test("дневник: исправленное закрытие S&P переписывает строку сессии (v5.9)", () => {
+  const dec = decisionOf({ rung: 2, dataAsOf: "2026-10-22" });
+  const l1 = buildLedger(null, dec, { spx: 7757.17 });                                      // первым пришёл VIX, S&P — ещё за 21.10
+  assert.equal(ledgerChanged(l1, buildLedger(l1, dec, { spx: 7757.17 })), false, "то же закрытие — не повод для коммита");
+  assert.equal(ledgerChanged(l1, buildLedger(l1, dec, { spx: null })), false, "закрытия нет — строка прежняя");
+  const l2 = buildLedger(l1, dec, { spx: 7663.43 });
+  assert.equal(ledgerChanged(l1, l2), true);
+  assert.equal(l2.diary[0].spx, 7663.43);
+});
+
+/* v5.9: сверка прошлых строк — на журнале прода и рядах S&P на 22.12.2026 */
+const SPXFIX = JSON.parse(readFileSync("scripts/fixtures/spx-ledger-2026-12-22.json", "utf8"));
+const spxSnap = (o = {}) => ({ responses: { "yix:GSPC": o.yix || SPXFIX.yix, "fred:SP500": { observations: (o.fred || SPXFIX.fred).map(([date, value]) => ({ date, value })) } } });
+const liveDec = decisionOf({ rung: 2, since: "2026-10-28", dataAsOf: "2026-12-21" });
+
+test("журнал прода: пять неверных строк исправлены, строка 26.11 получила дату 25.11, остальные не тронуты", () => {
+  const before = SPXFIX.ledger.diary, l = buildLedger(SPXFIX.ledger, liveDec, { spx: 7349.16, sure: spxSure(spxSnap()), now: 0 });
+  const by = Object.fromEntries(l.diary.map((r) => [r.d, r]));
+  assert.deepEqual(["2026-10-22", "2026-10-23", "2026-11-06", "2026-12-04"].map((d) => by[d].spx), [7663.43, 7623.68, 7376.86, 7297.07]);
+  assert.equal(by["2026-11-26"], undefined, "Дня благодарения в дневнике нет");
+  const moved = before.find((r) => r.d === "2026-11-26");
+  assert.deepEqual(by["2026-11-25"], { ...moved, d: "2026-11-25" }, "числа строки — закрытия 25.11");
+  assert.equal(l.diary.length, before.length + 1, "57 строк: 56 прежних и новая сессия");
+  const touched = new Set(["2026-10-22", "2026-10-23", "2026-11-06", "2026-12-04", "2026-11-26"]);
+  for (const r of before) if (!touched.has(r.d)) assert.deepEqual(by[r.d], r, r.d);
+  assert.deepEqual(l.diary.map((r) => r.d), l.diary.map((r) => r.d).slice().sort(), "дневник идёт по датам");
+  assert.deepEqual([l.memory, l.transitions], [liveDec.memory, SPXFIX.ledger.transitions], "память и смены доли сверка не трогает");
+});
+
+test("сверка дневника: повтор ничего не меняет, без согласия двух рядов и без рядов — тоже", () => {
+  const sure = spxSure(spxSnap()), once = repairDiary(SPXFIX.ledger.diary, sure);
+  assert.deepEqual(repairDiary(once, sure), once, "второй проход пустой");
+  assert.deepEqual(repairDiary(SPXFIX.ledger.diary, null), SPXFIX.ledger.diary);
+  assert.deepEqual(repairDiary(SPXFIX.ledger.diary, spxSure({ responses: {} })), SPXFIX.ledger.diary);
+  // Yahoo отдал чужую цену или потерял свечу: FRED с ним не согласен — строка остаётся
+  const ts = (d) => SPXFIX.yix.findIndex((r) => new Date(r[0] * 1000).toISOString().slice(0, 10) === d);
+  const bad = SPXFIX.yix.map((r) => r.slice()); bad[ts("2026-12-10")][1] = 6000; bad.splice(ts("2026-12-15"), 1);
+  const kept = Object.fromEntries(repairDiary(once, spxSure(spxSnap({ yix: bad }))).map((r) => [r.d, r]));
+  assert.equal(kept["2026-12-10"].spx, 7046.57); assert.equal(kept["2026-12-15"].spx, 6893.46);
+  const dot = SPXFIX.fred.map(([d, v]) => [d, d === "2026-12-15" ? "." : v]);
+  assert.equal(repairDiary(once, spxSure(spxSnap({ fred: dot }))).length, once.length, "«.» у FRED при свече Yahoo — не праздник");
+});
+
+test("сверка дневника: у прошлой сессии уже есть строка — праздничная убирается", () => {
+  const rows = [{ d: "2026-11-25", spx: 7182.78, r: 2 }, { d: "2026-11-26", spx: 7182.78, r: 2 }, { d: "2026-11-27", spx: 7297.49, r: 2 }];
+  assert.deepEqual(repairDiary(rows, spxSure(spxSnap())).map((r) => r.d), ["2026-11-25", "2026-11-27"]);
 });
 
 test("закрытия фондов: из страницы, иначе из снимка, на дату данных решения", () => {
