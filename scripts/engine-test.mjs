@@ -179,8 +179,8 @@ try {
       const w = state.switch, base = aggregate({}).composite;
       const step = w && w.edges.map(e => { const i = IND.find(x => x.id === e.id), x = state.data[e.id], z = i.zone(e.at + (e.at > x.x || (e.at === x.x && i.zone(e.at - i.edge.mv * 1e-6, x.c || {}) === x.zi) ? 1 : -1) * i.edge.mv * 1e-6, x.c || {}); return Math.abs(aggregate({ [e.id]: i.zones[z].s }).composite - base - e.ds); });
       return { before, withCards, without, after: pick(), flags: inds.map(i => [i.info, i.notify]), ai: ids.map(id => (snap.indicators.find(i => i.name === IND.find(x => x.id === id).name) || {}).type), aiRows: (snap.indicators.find(i => i.name === "Экономика сейчас") || {}).rows,
-        toSwitch: !!snap.to_switch, ext: ext.indicators.map(i => i.id), txt, rows, step, top: document.querySelectorAll("#vSwitch > table.near tr").length - 1, all: document.querySelectorAll("#vSwitch table.near tr").length - 1, steps: document.querySelectorAll("#vSwitch .steps .k i").length,
-        scen: w && w.scen, cur: state.decision.rung, ok: !state.decision.override && !state.decision.noData, order: document.getElementById("verdictBox").nextElementSibling.id,
+        toSwitch: !!snap.to_switch, ext: ext.indicators.map(i => i.id), txt, rows, step, top: document.querySelectorAll("#vSwitch > table.near tr:not(:has(th))").length, all: document.querySelectorAll("#vSwitch table.near tr:not(:has(th))").length, steps: document.querySelectorAll("#vSwitch .steps .k i").length,
+        scen: w && w.scen, cur: state.decision.rung, ok: !state.decision.override && !state.decision.noData, order: [...document.querySelectorAll("main > section")].map(s => s.id).join(" "),
         zones: IND.filter(i => !i.info && state.data[i.id]).every(i => i.zone(state.data[i.id].x, state.data[i.id].c || {}) === state.data[i.id].zi) };
     }, PAGE_EXTRACTOR, EC);
     assert.equal(r.withCards, r.before, "с новыми карточками решение другое"); assert.equal(r.without, r.before, "без новых карточек решение другое"); assert.equal(r.after, r.before);
@@ -189,9 +189,9 @@ try {
     assert.match(r.txt.econ, /Рост умеренный, замедляется · инфляция ускоряется · найм слабый, увольнений нет · вероятность рецессии 17% — обычный уровень/);
     assert.equal(r.rows, 11, "одиннадцать показателей, у каждого график"); assert.ok(r.aiRows.length === 11 && /^ВВП, оценка GDPNow: 1,5%, было 3,3% прошлый кв\., данные за IV кв\. 2026$/.test(r.aiRows[0]), r.aiRows[0]);
     assert.match(r.txt.ai_cash, /116\s*%[\s\S]*III кв\. 2026: капекс 230, поток 199 млрд \$ · квартал назад 97% · год назад 63%/);
-    assert.equal(r.order, "econ", "«Экономика сейчас» — сразу под вердиктом");
+    assert.equal(r.order, "reason change econ monitors alarms risk why", "порядок страницы — ход решения");
     assert.ok(r.zones, "зона карточки не равна zone(x)");
-    if (r.ok) { assert.ok(r.toSwitch && r.top === (r.cur === 2 ? 4 : 9) && r.all === r.step.length && r.step.every(x => x < 1e-9), "пороги: ближайшие на виду, остальные раскрываются, сдвиг — разница агрегаций");
+    if (r.ok) { assert.ok(r.toSwitch && (r.cur === 2 ? r.top === 0 : r.top > 0 && r.top <= 7) && r.all === r.step.length && r.step.every(x => x < 1e-9), "пороги: ближайшие на виду, остальные раскрываются, сдвиг — разница агрегаций");
       if (r.cur === 2) assert.ok(r.scen.length === 5 && r.steps === 6 && r.scen.every(s => [0, 50, 100].includes(s.pct))); else assert.equal(r.scen, null); }
   });
   await test("v5.9: риск падения не зависит от поправки паники; поправка входит в общий балл", async () => {
@@ -205,7 +205,7 @@ try {
     const want = Math.round(15 * Math.max(0, Math.min(1, (r.slow - 5) / 10)) + 1e-9);
     assert.equal(r.panic.pts, want); assert.ok(Math.abs(r.panic.c - r.calm.c - want) < 0.011, JSON.stringify(r));
     assert.equal(r.panic.p, r.calm.p, "риск на плитке"); assert.equal(r.panic.idx, r.calm.idx, "риск в «Индексах»");
-    const [lo, hi] = r.calm.want; assert.equal(r.calm.small, (lo === hi ? lo : lo + "–" + hi) + "%", "риск — один диапазон"); assert.ok(lo <= Math.round(r.calm.p * 100) && Math.round(r.calm.p * 100) <= hi, "модель внутри диапазона"); assert.equal(r.calm.avg, "обычно 17%"); assert.equal(r.calm.note, false);
+    const [lo, hi] = r.calm.want; assert.equal(r.calm.small, (lo === hi ? lo : lo + "–" + hi) + "%", "риск — один диапазон"); assert.ok(lo <= Math.round(r.calm.p * 100) && Math.round(r.calm.p * 100) <= hi, "модель внутри диапазона"); assert.equal(r.calm.avg, (hi < 17 ? "Ниже обычного" : lo > 17 ? "Выше обычного" : "Как обычно") + ": в среднем 17%"); assert.equal(r.calm.note, false);
     assert.equal(r.panic.small, r.calm.small, "диапазон — по баллу без поправки паники"); assert.equal(r.panic.note, want > 0, "пометка «без поправки паники»");
   });
   await test("v6.0.1: вердикт говорит, что видит панель, а не куда пойдёт рынок; виден и на телефоне", async () => {
@@ -298,8 +298,8 @@ try {
       const card = document.getElementById("card_insider_surge");
       const out = { info: ind.info, notify: ind.notify, block: ind.block, withCard, without, again, loaded: !!loaded && loaded.zi != null,
         ai: snap.indicators.find(i => i.name === ind.name) || null, ext: ext.indicators.map(i => i.id),
-        val: card.querySelector(".c-val").innerText, delta: card.querySelector(".c-delta").innerText, note: card.querySelector(".c-note").textContent,
-        badge: card.querySelector(".c-score").innerText, spark: !!card.querySelector(".c-spark svg path"), text: card.innerText };
+        val: card.querySelector(".c-val").innerText, delta: card.querySelector(".c-delta").textContent, note: card.querySelector(".c-note").textContent,
+        badge: card.querySelector(".c-score").innerText + " " + card.querySelector(".c-score").title, spark: !!card.querySelector(".c-spark svg path"), text: card.innerText };
       if (injected) delete SNAP.responses["insider:breadth"];
       state.data.insider_surge = saved; compute();
       return out;
@@ -311,7 +311,7 @@ try {
     assert.ok(r.loaded, "карточка не загрузилась из снимка");
     assert.ok(r.ai && r.ai.type === "info" && /справочно/.test(r.ai.score) && /^Контекст/.test(r.ai.block), "в ИИ-снимке — как прочие карточки «Контекста»");
     assert.ok(!r.ext.includes("insider_surge"), "уведомитель не должен видеть карточку");
-    assert.equal(r.badge, "вне балла");
+    assert.equal(r.badge, "— вне балла");
     assert.match(r.val, /^[−-]?\d+,\d\d\s*z$/);
     assert.match(r.delta, /^порог 2 · (всплеск: [а-я]{3} \d{4}|всплесков за \d+ мес\. не было) · правило выкл\.$/);
     assert.ok(r.spark, "линия z нарисована");
@@ -410,12 +410,13 @@ try {
     assert.equal(r.shown.length, want.length, "полосы — все ненулевые вклады"); want.forEach((v, i) => assert.ok(Math.abs(n(r.shown[i]) - v) <= 0.051, "полоса " + i));
     assert.ok(Math.abs(n(r.sum.match(/^Сумма — ([+−]?\d+,\d)/)[1]) - r.total) <= 0.051, r.sum);
   });
-  await test("v6.0: первый экран — доля, график, четыре ответа; режим красит страницу; все карточки на месте; вбок не едет", async () => {
+  await test("v7: первый экран — доля, что делать, шкала, четыре факта; режим красит состояние; все карточки на месте; вбок не едет", async () => {
     const r = await page.evaluate(async () => {
       for (let i = 0; i < 40 && !state.hist; i++) await new Promise(ok => setTimeout(ok, 50));
       const t = id => document.getElementById(id).textContent, d = state.decision, D = diaryRows();
       const out = { pct: document.querySelector("#actionStrip .as-pct").textContent, word: t("vWord"), regime: document.documentElement.dataset.regime, d, hist: !!state.hist,
-        line: document.querySelectorAll("#hero .h-line:not(.hh)").length, title: t("heroTitle"), now: t("colNow"), change: t("colChange"), why: t("whyTitle"), near: t("vSwitch"),
+        line: document.querySelectorAll("#hero .h-line:not(.hh)").length, title: t("heroTitle"), change: t("chTitle") + t("colChange"), why: t("whyTitle") + t("whyRows"), near: t("vSwitch"), todo: document.querySelector("#actionStrip .as-todo").textContent,
+        gauge: ["rect", ".on", ".q-pin"].map(q => document.querySelectorAll("#gauge " + q).length), gaugeText: t("gauge"), facts: [...document.querySelectorAll(".facts > div")].map(e => [e.querySelector("b").textContent, e.querySelector("p").textContent]), links: [...document.querySelectorAll("#whyRows a")].filter(a => !document.querySelector(a.getAttribute("href"))).length,
         cards: IND.filter(i => !document.getElementById("card_" + i.id)).map(i => i.id), dets: document.querySelectorAll("#detGrid .det").length, detN: DETECTORS.length, wide: document.documentElement.scrollWidth - innerWidth,
         diary: D.length, was: rowAgo(1) && ptsAt(rowAgo(1)), sum: null, prev: rowAgo(1) };
       if (out.was) out.sum = Object.entries(out.was).filter(([k]) => k === "det" || k.includes("|")).reduce((a, [, v]) => a + v, 0);
@@ -423,15 +424,17 @@ try {
     });
     assert.ok(r.pct === "—" || /^\d+%$/.test(r.pct)); assert.equal(r.word, r.d.regimeWord); assert.equal(r.regime, r.d.regime);
     assert.equal(r.line, 1, "линия балла"); assert.ok(r.hist, "docs/history.json загружен"); assert.deepEqual(r.cards, [], "карточки без места на странице"); assert.equal(r.dets, r.detN); assert.ok(r.wide <= 0, "страница едет вбок");
-    if (!r.d.noData) for (const k of ["title", "now", "change", "why", "near"]) assert.ok(r[k].length > 10, "пустой ответ: " + k);
+    if (!r.d.noData) { for (const k of ["title", "change", "why", "near", "todo"]) assert.ok(r[k].length > 10, "пустой ответ: " + k);
+      assert.deepEqual(r.gauge, [3, 2, 1], "шкала: три зоны, одна яркая, одна отметка"); assert.ok(r.gaugeText.includes("сегодня"), r.gaugeText); assert.equal(r.links, 0, "«Почему»: ссылка в никуда");
+      assert.equal(r.facts.length, 4); for (const [b, p] of r.facts) assert.ok(b && b !== "—" && p.length > 5, "пустой факт: " + b + " / " + p); }
     if (r.sum != null && r.prev) assert.ok(Math.abs(r.sum - r.prev.c) < 1.1, `баллы карточек за ${r.prev.d}: сумма ${r.sum} против ${r.prev.c} в дневнике`);
     /* баллы карточек по сессиям (docs/history.json) дают тот же общий балл, что записан в дневнике */
     const LF = JSON.parse(readFileSync("scripts/fixtures/spx-ledger-2026-12-22.json", "utf-8")).ledger.diary;
     const off = await page.evaluate(rows => rows.filter(x => state.hist.cards[x.d]).map(x => { const p = ptsAt(x); let s = p.det; for (const k in p) if (k.includes("|")) s += p[k]; return [x.d, +(Math.max(-100, Math.min(100, s)) - x.c).toFixed(2)]; }), LF);
     assert.ok(off.length > 40, "сессий сверено: " + off.length); assert.deepEqual(off.filter(x => Math.abs(x[1]) > 0.1), [], "баллы карточек не сходятся с дневником");
-    /* вывод об экономике звучит одинаково на первом экране, в фразе дня и в разделе */
-    const ec = await page.evaluate(() => ({ v: econVerdict(), now: document.querySelector("#colNow h3").textContent, lead: document.getElementById("lead").textContent, head: document.querySelector("#card_econ h2").textContent }));
-    if (ec.v) { assert.equal(ec.now, ec.v.full); assert.ok(ec.lead.startsWith(ec.v.full + "."), ec.lead); assert.equal(ec.head, ec.v.full); }
+    /* вывод об экономике звучит одинаково на первом экране и в разделе */
+    const ec = await page.evaluate(() => ({ v: econVerdict(), now: "Экономика " + document.getElementById("fEco").textContent.toLowerCase(), note: document.getElementById("fEcoT").textContent.toLowerCase(), head: document.querySelector("#card_econ h2").textContent }));
+    if (ec.v) { assert.equal(ec.now, ec.v.t); assert.ok(!ec.v.inf || ec.note.startsWith("инфляция " + ec.v.inf), ec.note); assert.equal(ec.head, ec.v.full); }
     /* подписи главного графика не задевают линии и друг друга: дневник из фикстуры, доли 100 и 50%, три периода */
     const over = await page.evaluate(async (rows, src) => { const check = new Function("return (" + src + ")()"), keep = [state.ledger, state.decision], bad = [];
       for (const rung of [2, 1]) { state.ledger = { diary: rows.map((x, i) => rung === 1 && i >= rows.length - 3 ? { ...x, c: [-8, -16, -19][i - rows.length + 3], r: 1 } : x) };
@@ -439,9 +442,13 @@ try {
         for (const m of ["y3", "all", "q"]) { document.querySelector(`#heroSeg [data-r=${m}]`).click(); for (const x of check()) bad.push(rung + " " + m + ": " + x); } }
       [state.ledger, state.decision] = keep; compute(); return bad; }, LF, HERO_CHECK);
     assert.deepEqual(over, [], "наложения на главном графике");
-    /* цвет экрана — за режимом */
-    const c = await page.evaluate(() => { const el = document.querySelector(".sky"), at = g => { document.documentElement.dataset.regime = g; return getComputedStyle(el).backgroundImage; }, a = ["moderate", "elevated", "crisis"].map(at); compute(); return a; });
-    assert.equal(new Set(c).size, 3, "небо одного цвета в разных режимах");
+    /* цвет состояния — за режимом */
+    const c = await page.evaluate(() => { const el = document.getElementById("vWord"), at = g => { document.documentElement.dataset.regime = g; return getComputedStyle(el).color; }, a = ["moderate", "elevated", "crisis"].map(at); compute(); return a; });
+    assert.equal(new Set(c).size, 3, "состояние одного цвета в разных режимах");
+    /* «Показатели»: два вида одного раздела, строка карты открывает карточку */
+    const vw = await page.evaluate(() => { const vis = () => ["blocks", "map"].map(id => !document.getElementById(id).hidden), out = { ok: state.mapOk, now: vis() }; if (!out.ok) return out;
+      document.querySelector("#viewSeg [data-v=map]").click(); out.map = vis(); const row = document.querySelector("#mapBox .m-r"); out.row = !!row; if (row) row.dispatchEvent(new MouseEvent("click", { bubbles: true })); out.back = vis(); out.open = !!row && document.getElementById("card_" + row.dataset.id).open; return out; });
+    assert.deepEqual(vw.now, [true, false]); if (vw.ok) { assert.deepEqual(vw.map, [false, true]); assert.ok(vw.row && vw.open, "строка карты не открыла карточку"); assert.deepEqual(vw.back, [true, false]); }
   });
   await test("плитки и плашки: на экране «−», ИИ-снимок получает прежний вид из state", async () => {
     const r = await page.evaluate(() => {

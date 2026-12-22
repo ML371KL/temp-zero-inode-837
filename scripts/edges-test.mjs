@@ -18,7 +18,7 @@ const core = (n) => cut(`/* ⟦${n}-CORE⟧ */`, `/* ⟦/${n}-CORE⟧ */`);
 const P = new Function([
   "const CONFIG={CYCLE:{capexTickers:[],bdcTickers:[]}};",
   cut("/* ============ РЕЕСТР ИНДИКАТОРОВ", "\nconst BLOCKS={"), cut("\nconst BLOCKS={", "/* ---------- ИНДЕКСЫ"),
-  core("EDGES"), core("PANIC"), cut("\nconst scoreOf=", "\n/* ============ ОБЛИК v6"), cut("\nfunction aggregate(over){", "\n/* v5.9: два измерения"),
+  core("EDGES"), core("PANIC"), cut("\nconst scoreOf=", "\n/* ============ ОБЛИК v7"), cut("\nfunction aggregate(over){", "\n/* v5.9: два измерения"),
   "return {IND,BLOCKS,state,aggregate,scoreOf,edgeRows,SCENARIOS,scenarioOver,slowOf,panicOf,PANIC};"].join("\n"))();
 const { IND, BLOCKS, state, aggregate, scoreOf, edgeRows, SCENARIOS, scenarioOver, slowOf, panicOf, PANIC } = P;
 const scored = IND.filter((i) => !i.info), by = Object.fromEntries(IND.map((i) => [i.id, i]));
