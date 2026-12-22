@@ -74,9 +74,9 @@ const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRC
 const slimFred=(s,j)=>{ if(SLIM_FRED.has(s)&&j&&Array.isArray(j.observations))
   j.observations=j.observations.map(o=>({date:o.date,value:o.value})); return j; };
 /* v4.15: бесключевые источники справочного блока — CFTC (Socrata JSON, спекулятивная позиция в E-mini S&P,
-   ~3,3 года недельных отчётов) и CBOE (CSV подразумеваемой корреляции COR1M). Оба без ключей и без CORS-проблем
+   170 недель: с 16.12.2026 отчёт выходит дважды в неделю, поэтому 340 строк) и CBOE (CSV подразумеваемой корреляции COR1M). Оба без ключей и без CORS-проблем
    на сервере; страница читает их из снимка по ключам cftc:es и cboe:cor1m (см. snapKey в index.html). */
-const CFTC_ES_URL="https://publicreporting.cftc.gov/resource/6dca-aqww.json?market_and_exchange_names=E-MINI%20S%26P%20500%20-%20CHICAGO%20MERCANTILE%20EXCHANGE&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=170&$select=report_date_as_yyyy_mm_dd,open_interest_all,noncomm_positions_long_all,noncomm_positions_short_all";
+const CFTC_ES_URL="https://publicreporting.cftc.gov/resource/6dca-aqww.json?market_and_exchange_names=E-MINI%20S%26P%20500%20-%20CHICAGO%20MERCANTILE%20EXCHANGE&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=340&$select=report_date_as_yyyy_mm_dd,open_interest_all,noncomm_positions_long_all,noncomm_positions_short_all";
 const CBOE_COR1M_URL="https://cdn.cboe.com/api/global/us_indices/daily_prices/COR1M_History.csv";
 /* v5.5: избыточная премия облигаций ФРС (EBP, Gilchrist–Zakrajšek) — месячный CSV с 1973 года, лаг ~месяц.
    В снимок — только [дата, ebp] (~15 КБ); справка к карточке расслоения кредита, в балл не идёт */

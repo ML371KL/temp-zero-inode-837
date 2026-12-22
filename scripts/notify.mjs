@@ -137,7 +137,7 @@ const MACRO_CADENCE = {
   credit_q: { scheduled: true, revisable: false, release: "ICE BofA", cadence: "каждый рабочий день" },
   ai_bet: { scheduled: false, revisable: false, release: "котировки", cadence: "торговый день" },
   bdc_px: { scheduled: false, revisable: false, release: "котировки", cadence: "торговый день" },
-  cot_es: { scheduled: true, revisable: false, release: "CFTC COT", cadence: "пятница, позиции на вторник" },
+  cot_es: { scheduled: true, revisable: false, release: "CFTC COT", cadence: "дважды в неделю" },
   // свой файл CBOE, обновляется вечером в день торгов — на полсуток раньше закрытия VIX во FRED; под общим
   // «CBOE» выходило бы два сообщения «Индексы волатильности CBOE» за одну и ту же дату
   cor1m: { scheduled: true, revisable: false, release: "CBOE COR1M", cadence: "закрытие торгового дня" },

@@ -2277,8 +2277,14 @@ addInd({id:"dxy",block:"regime",lead:true,staleDays:12,name:"Доллар (ши�
    +14,5%; COR1M верхний дециль +25,7%; срочная премия падает → +13,5% против +5,7%), но встроенный в
    композит улучшает только 2003–2026 и проваливается на 1990–2002. Поэтому карточки справочные: info:true,
    балла нет, в покрытие не входят. Числа в подписях — из реплики 1990–2026 (форвард 3 мес., годовых). */
-const CFTC_ES_URL="https://publicreporting.cftc.gov/resource/6dca-aqww.json?market_and_exchange_names=E-MINI%20S%26P%20500%20-%20CHICAGO%20MERCANTILE%20EXCHANGE&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=170&$select=report_date_as_yyyy_mm_dd,open_interest_all,noncomm_positions_long_all,noncomm_positions_short_all";
+const CFTC_ES_URL="https://publicreporting.cftc.gov/resource/6dca-aqww.json?market_and_exchange_names=E-MINI%20S%26P%20500%20-%20CHICAGO%20MERCANTILE%20EXCHANGE&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=340&$select=report_date_as_yyyy_mm_dd,open_interest_all,noncomm_positions_long_all,noncomm_positions_short_all";
 const CBOE_COR1M_URL="https://cdn.cboe.com/api/global/us_indices/daily_prices/COR1M_History.csv";
+/* v5.9: с 16.12.2026 CFTC публикует отчёт дважды в неделю. Перцентиль считается по неделям, как и раньше: в каждой (пн–вс)
+   остаётся последняя точка, окно — 170 недель. Ядро исполняет scripts/cot-test.mjs. */
+/* ⟦COT-CORE⟧ */
+const COT_WEEKS=170;
+const cotWeekly=rows=>{ const by=new Map(); for(const p of rows) by.set(Math.floor((+p.d/864e5+3)/7),p); return [...by.values()].slice(-COT_WEEKS); };
+/* ⟦/COT-CORE⟧ */
 const pctWin=(arr,v)=>arr.length<20?null:Math.round(arr.filter(x=>x<v).length/arr.length*100);
 
 /* v5.0: расслоение кредита по качеству. Агрегатный HY взвешен в пользу BB и стресс нижнего слоя почти не
@@ -2362,13 +2368,13 @@ addInd({id:"cot_es",block:"context",info:true,staleDays:12,name:"Позицио�
  link:"https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
  async load(){
    const j=await fetchJSON(CFTC_ES_URL);
-   const rows=(Array.isArray(j)?j:[]).map(r=>({d:new Date(String(r.report_date_as_yyyy_mm_dd).slice(0,10)+"T00:00:00Z"),
+   const rows=cotWeekly((Array.isArray(j)?j:[]).map(r=>({d:new Date(String(r.report_date_as_yyyy_mm_dd).slice(0,10)+"T00:00:00Z"),
      v:(+r.noncomm_positions_long_all-+r.noncomm_positions_short_all)/+r.open_interest_all*100}))
-     .filter(p=>isFinite(p.v)&&!isNaN(+p.d)).sort((a,b)=>a.d-b.d);
+     .filter(p=>isFinite(p.v)&&!isNaN(+p.d)).sort((a,b)=>a.d-b.d));
    if(rows.length<52) throw new Error("EMPTY");
    const v=last(rows).v, pc=pctWin(rows.map(p=>p.v),v);
    const zi= pc<10?0: pc>90?2:1;
-   return {value:sign(v)+fmt(v,1),delta:"перцентиль "+pc+"% за "+rows.length+" нед. · отчёт "+iso(last(rows).d)+" (вторник, публикуется в пятницу)",
+   return {value:sign(v)+fmt(v,1),delta:"перцентиль "+pc+"% за "+rows.length+" нед. · позиции на "+iso(last(rows).d),
      note:(zi===2?"Толпа спекулянтов в лонге — контрарно: в 1997–2026 после верхнего дециля S&P давал +3,0% годовых за 3 мес. против +9,0% в норме. ":zi===0?"Капитуляция спекулянтов — контрарно: после нижнего дециля S&P давал +14,5% годовых за 3 мес. ":"Нетто-позиция некоммерческих участников в % открытого интереса; верхний дециль → +3,0%/год, нижний → +14,5% (1997–2026). ")+"Слой Capital Flows; в балл не идёт — на доткомах контрарные чтения проваливаются.",
      zi,date:last(rows).d,series:rows.slice(-60)};
  }});
