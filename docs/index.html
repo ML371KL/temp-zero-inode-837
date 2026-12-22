@@ -262,7 +262,7 @@
   @media(max-width:820px){
     :root{--g:max(16px,env(safe-area-inset-left,0px))}
     .sky{grid-template-columns:minmax(0,1fr)}.sky .say{padding:14px var(--g) 0}
-    #actionStrip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:end}.as-eye{grid-column:1/-1}.as-pct{font-size:72px;margin:7px 0 0}.as-cap{padding-bottom:5px}.as-cap em{display:block}.as-cap em i{display:none}.as-own,.as-act{grid-column:1/-1}.as-act.calm{display:none}
+    #actionStrip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:end}.as-eye{grid-column:1/-1}.as-pct{font-size:72px;margin:7px 0 0}.as-cap{padding-bottom:5px}.as-cap em{display:block}.as-cap em i{display:none}.as-own,.as-act{grid-column:1/-1}
     .risk{padding-top:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center}.risk p{margin:0;font-size:13px}.odds{grid-column:1/-1;margin-top:9px;gap:0 30px}.odds span{display:flex;align-items:baseline;gap:8px}.odds b{margin:0}.risk small{grid-column:1/-1}.lead{display:block;order:2;font-size:14px;line-height:1.4;margin-top:12px}
     .chart{padding-top:14px}.chart .cap{display:contents}.chart h2{font-size:17px;padding:0 var(--g)}.seg{order:3;align-self:flex-start;margin:2px var(--g) 12px}.seg button{height:36px;padding:0 14px}#hero{height:258px}
     .two,.c-body{grid-template-columns:minmax(0,1fr)}h2{font-size:24px}.band{padding-top:42px}
@@ -284,7 +284,7 @@
 </head>
 <body>
 <header class="top w">
-  <div class="station"><b>Монитор рынка США</b><span class="num">v6.0.0 </span></div>
+  <div class="station"><b>Монитор рынка США</b><span class="num">v6.0.1 </span></div>
   <div class="stickybar" id="stickyBar"><i></i><span id="sbText"></span></div>
   <nav aria-label="Разделы"><a href="#econ">Экономика</a><a href="#risk">Риск</a><a href="#map">Карта</a><a href="#blocks">Мониторы</a><a href="#alarms">Тревоги</a><a href="#why">Решение</a></nav>
   <div class="right"><span id="updated" class="updated">загрузка…</span>
@@ -4389,9 +4389,12 @@ function compute(){
   else if(pend!=null&&pend<cur) act="Сигнал на снижение доли до "+pctTxt(pend)+" — подтвердится на следующей торговой сессии, если удержится. Пока держите "+pctTxt(cur)+".";
   else if(pend!=null&&pend>cur) act="Сигнал на повышение доли до "+pctTxt(pend)+" — подтвердится на следующей торговой сессии, если удержится. Пока держите "+pctTxt(cur)+".";
   else if(lastMove&&lastMove.d===dataAsOf&&lastMove.to===cur) act=(lastMove.to<lastMove.from?"Снизьте":"Повысьте")+" долю акций: "+PCT[lastMove.from]+"% → "+PCT[cur]+"% нормы. Исполняйте на ближайшей торговой сессии.";
-  else if(cur===2) act= regime==="low"?"Держите полную долю акций — 100% нормы.":"Держите полную долю акций — 100% нормы, без плеча.";
-  else if(cur===1) act="Держите половину нормы — 50%. Падение не докупайте, пока сигнал не улучшится.";
-  else act="Доля акций 0% нормы, остаток — в коротких облигациях и кэше. Возврат — по ступени, когда сигнал улучшится.";
+  /* v6.0.1: вердикт говорит, что панель видит, а не куда пойдёт рынок: направление она не предсказывает (разбор 22.12.2026) */
+  else if(cur===2) act= score<T1||F.fund||F.capex||F.bdc?"Риск вырос, но до порога сокращения балл не дошёл — пока 100% нормы.":
+    state.panicPts?"На рынке паника, но кредит и экономика держатся — 100% нормы. Падение может продолжиться.":
+    "Кризиса не видно — 100% нормы. Обычная коррекция на 10–15% возможна.";
+  else if(cur===1) act="Риск кризиса повышен — 50% нормы. Это страховка, а не прогноз падения. Не докупайте, пока сигнал не улучшится.";
+  else act="Кризис — 0% нормы, остальное в коротких облигациях и кэше. Возврат — по ступени, когда сигнал улучшится.";
   if(!override&&!noData&&holdNote==="frozen") act+=" Повышение доли на паузе, пока сработавший детектор («"+frozenFor(cur).join("», «")+"») не успокоится.";
   /* что изменит решение: эффективные границы (с запасом ±3) и что быстрее всего двигает общий балл */
   const trig={down:null,up:null};
@@ -4479,7 +4482,7 @@ function compute(){
       +'<span class="as-cap" title="стратегическая норма — ваша плановая доля акций; панель говорит, какую её часть держать">от вашей нормы<em><i> · </i>с '+sinceTxt+(source==="local"?", по памяти этого устройства":"")+'</em></span>'
       +(ownLim?'<div class="as-own">'+ownerLineHTML(own,PCT[cur],ownDelta)+'</div>':"")
       +(insLift?'<div class="as-own">'+insiderLineHTML(ins,PCT[cur],insDelta,ownLim)+'</div>':"")
-      +'<div class="as-act'+(cur===2&&pend==null&&!noData&&!override&&!(lastMove&&lastMove.d===dataAsOf)?" calm":"")+'">'+(ownLim||insLift?"По модели: ":"")+act+'</div>';
+      +'<div class="as-act">'+(ownLim||insLift?"По модели: ":"")+act+'</div>';
   }
 
   state.decision={v:5,settled:state.settled===true,noData,dataAsOf,composite:+score.toFixed(2),lead:+leadScore.toFixed(2),coin:+coinScore.toFixed(2),
