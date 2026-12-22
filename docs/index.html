@@ -87,12 +87,12 @@
   .top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:22px;height:52px;font-size:13px}
   .station{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
   .station b{font-size:14px;font-weight:650;letter-spacing:-.01em}.station .num{color:var(--soft);font-size:12px}
-  .top nav{display:flex;gap:18px}.top nav a{text-decoration:none;color:var(--soft)}.top nav a:hover{color:var(--ink)}
+  .top nav{display:flex;gap:18px;white-space:nowrap}.top nav a{text-decoration:none;color:var(--soft)}.top nav a:hover{color:var(--ink)}
   .top .right{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--soft);white-space:nowrap}
   .btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;height:34px;padding:0 13px;font-size:13px;font-weight:500;color:var(--ink)}
   .btn:hover{border-color:var(--soft)}.btn[disabled]{opacity:.6;cursor:wait}
   .stickybar{display:none;align-items:center;gap:8px;font-weight:600;color:var(--ink);white-space:nowrap}
-  .stickybar i{width:10px;height:10px;border-radius:50%;background:var(--sky2)}.stickybar.show{display:flex}
+  .stickybar i{width:10px;height:10px;border-radius:50%;background:var(--sky2)}.stickybar.show{display:flex}.top:has(.stickybar.show) .station{display:none}
   .progress{position:absolute;left:0;right:0;bottom:-1px;height:2px}.progress i{display:block;height:100%;width:0;background:var(--up);transition:width .3s}
   .updated.old{color:var(--down-ink);font-weight:600}
 
@@ -275,7 +275,7 @@
     .eps .eps-cc{display:none}.eps-cn{display:block;font-size:13px;color:var(--soft)}
     .contrib th:nth-child(2),.contrib td:nth-child(2){display:none}
   }
-  @media(max-width:560px){.top{gap:10px}.station .num,.updated .lg,#refreshBtn{display:none}.note{display:block}.note b,.note span{display:inline}.note b{margin:0 6px 0 5px}.four{grid-template-columns:minmax(0,1fr);gap:28px}.four>div+div::before{left:0;right:0;top:-14px;bottom:auto;width:auto;height:1px}
+  @media(max-width:560px){.top{gap:10px}.station .num,.lg,#refreshBtn,.top:has(.stickybar.show) .updated{display:none}.note{display:block}.note b,.note span{display:inline}.note b{margin:0 6px 0 5px}.four{grid-template-columns:minmax(0,1fr);gap:28px}.four>div+div::before{left:0;right:0;top:-14px;bottom:auto;width:auto;height:1px}
     .sm{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px}.sm .v b{font-size:20px}.sm .v{flex-wrap:wrap;gap:0 7px}.sm .n{display:block}.sm .n span{display:block;margin-top:1px}
     .cal{gap:0 5px}.cal .l{font-size:12px}.cal .pair i::before{font-size:12px}.btn{height:38px}.plain td{font-size:13px}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -286,7 +286,7 @@
 <header class="top w">
   <div class="station"><b>Монитор рынка США</b><span class="num">v6.0.0 </span></div>
   <div class="stickybar" id="stickyBar"><i></i><span id="sbText"></span></div>
-  <nav aria-label="Разделы"><a href="#econ">Экономика</a><a href="#risk">Риск</a><a href="#map">Карта</a><a href="#blocks">Мониторы</a><a href="#alarms">Тревоги</a><a href="#why">Подробно о решении</a></nav>
+  <nav aria-label="Разделы"><a href="#econ">Экономика</a><a href="#risk">Риск</a><a href="#map">Карта</a><a href="#blocks">Мониторы</a><a href="#alarms">Тревоги</a><a href="#why">Решение</a></nav>
   <div class="right"><span id="updated" class="updated">загрузка…</span>
     <button class="btn" id="refreshBtn" type="button">Обновить</button>
     <button class="btn theme-btn" id="themeBtn" type="button" aria-label="Переключить тему"><span id="themeWord">Тёмная</span></button></div>
@@ -4512,7 +4512,7 @@ function compute(){
 /* всё, что рисуется после решения: порядок блоков первого экрана и раздела риска */
 function paintView(BD){
   const d=state.decision; paintPoints(BD); paintHeroTitle(); drawHero(); renderNow(); renderLead(); renderChange(BD); renderRisk(); renderMap(); if(state.data.econ) paintEcon();
-  $("sbText").textContent=(d.owner&&d.owner.limiting?d.owner.eff:d.insider&&d.insider.lifting?d.insider.final:d.pct)+"% акций · "+d.regimeWord.toLowerCase()+" · балл "+sg(d.composite);
+  $("sbText").innerHTML=(d.owner&&d.owner.limiting?d.owner.eff:d.insider&&d.insider.lifting?d.insider.final:d.pct)+"% акций · "+esc(d.regimeWord.toLowerCase())+'<span class="lg"> · балл '+sg(d.composite)+"</span>";
 }
 /* расчётная история с 2000 года и баллы карточек по сессиям до появления их в дневнике — готовым файлом, раз за вкладку */
 async function loadHist(){ if(state.hist) return; try{ const r=await fetchWithTimeout("./history.json",9000); if(r.ok){ state.hist=await r.json(); if(state.decision&&state.breakdown) paintView(state.breakdown); if(state.breakdown&&state.lastBars) renderBars(state.breakdown,state.lastBars); } }catch(e){ dbg("history",String(e)); } }
