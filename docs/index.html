@@ -157,7 +157,7 @@
   .steps span{height:21px;line-height:21px;white-space:nowrap}.steps .t{overflow:hidden;text-overflow:ellipsis}.steps .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.steps .p{font-weight:600}
   .steps .k{position:relative;background:linear-gradient(90deg,color-mix(in srgb,var(--z50) 34%,transparent) var(--t),transparent var(--t)) }.steps .k::after{content:"";position:absolute;left:var(--t);top:0;bottom:0;width:1px;background:var(--warn)}
   .steps .k i{position:absolute;top:6px;width:9px;height:9px;border-radius:50%;background:var(--up);margin-left:-4px;z-index:1}.steps .k i.n{background:var(--warn)}
-  .steps .sep{margin-top:4px}
+  .steps .sep{margin-top:4px}.sm1{font-size:12px;line-height:1.35;margin-top:6px}
   .steps .hd:nth-child(2){color:var(--warn);text-align:left}.steps .hd{font-size:12px;font-weight:500;color:var(--soft);height:18px;line-height:18px;background:none}
   .c3{table-layout:fixed}.c3 th:first-child{width:auto;overflow:visible}.c3 th:nth-child(n+2){width:55px}.c3 td:first-child{white-space:nowrap}
   .radar{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--warn);font-weight:500}
@@ -3925,7 +3925,7 @@ function drawHero(){
     if(y1-Y(b0)>13) G+=q?`<text class="h-g0" x="${x0+2}" y="${Math.min(y1-3,Y(b0)+15)}">ниже ${sg(b0)} — доля 0%</text>`:`<text class="h-g0" x="${x1+13}" y="${Math.min(Y(b0)+20,(Y(b0)+y1)/2+5)}">доля 0%</text>`;
     G+=`<path class="h-line hh${q?"":" thin"}" d="${pathOf(P,X,p=>Y(p.c))}"/><path class="h-line${q?"":" thin"}" d="${pathOf(P,X,p=>Y(p.c))}"/>`;
     const L=P[P.length-1], xl=X(L), yl=Y(L.c); G+=`<circle class="h-dot" cx="${xl}" cy="${yl}" r="6"/><text class="h-now" x="${xl+13}" y="${yl+9}">${sg(L.c)}</text>`;
-    if(q&&dec.rung>0&&!dec.override&&L.c>b50+7){ const xg=xl+22; G+=`<path class="h-gap" d="M${xg-5} ${yl+19}H${xg+5}M${xg} ${yl+19}V${Y(dec.rung===2?b50:b0)-1}"/>`; if(Y(b50)-yl>52) G+=`<text class="h-b" x="${xg+9}" y="${(yl+19+Y(b50))/2}">запас</text><text class="h-b" x="${xg+9}" y="${(yl+19+Y(b50))/2+16}">${Math.round(L.c-b50)}</text>`; }
+    if(q&&dec.rung>0&&!dec.override&&L.c>b50+7){ const xg=xl, yg=Y(dec.rung===2?b50:b0); G+=`<path class="h-gap" d="M${xg} ${yl+7}V${yg-1}M${xg-5} ${yg-1}H${xg+5}"/>`; if(Y(b50)-yl>52) G+=`<text class="h-b" x="${xg+13}" y="${(yl+19+Y(b50))/2}">запас</text><text class="h-b" x="${xg+13}" y="${(yl+19+Y(b50))/2+16}">${Math.round(L.c-b50)}</text>`; }
     /* S&P 500 — отдельное поле с той же осью времени */
     const S=P.filter(p=>p.s>0); if(S.length>1){ const lg=heroMode==="all", f=v=>lg?Math.log(v):v, a=Math.min(...S.map(p=>f(p.s))), b=Math.max(...S.map(p=>f(p.s))), YS=v=>yS+18+(b-f(v))/((b-a)||1)*(hs-24);
       G+=`<path class="h-spxfill" d="${pathOf(S,X,p=>YS(p.s))}L${X(S[S.length-1])} ${h-ax}L${X(S[0])} ${h-ax}Z"/><path class="h-spx" d="${pathOf(S,X,p=>YS(p.s))}"/>`;
@@ -3974,8 +3974,8 @@ function renderNow(){
 
 /* день одной фразой — на телефоне, где четыре ответа уходят ниже первого экрана */
 function renderLead(){
-  const el=$("lead"); if(!el) return; const E=econVerdict(), M=marketVerdict(), d=state.decision, w=rowAgo(5), BD=state.breakdown, L=[]; if(BD) BD.rows.forEach(r=>r.fams.forEach(f=>L.push([vFam(r.id,f),f.pts]))); L.sort((a,b)=>b[1]-a[1]); const u=L[0], n=L[L.length-1];
-  el.textContent=[E&&M?E.t+", "+lcf(M.t)+".":E?E.t+".":M?M.t+".":"", w&&!d.noData?(Math.abs(d.composite-w.c)<3?"Балл за неделю почти не изменился":"За неделю балл "+(d.composite>w.c?"вырос":"упал")+" с "+sg(w.c)+" до "+sg(d.composite))+(u&&u[1]>0&&n[1]<0?": опора — "+lcf(u[0])+", груз — "+lcf(n[0])+".":"."):""].filter(Boolean).join(" ");
+  const el=$("lead"); if(!el) return; const E=econVerdict(), M=marketVerdict(), d=state.decision, w=rowAgo(5), y=rowAgo(1), BD=state.breakdown, L=[]; if(BD) BD.rows.forEach(r=>r.fams.forEach(f=>L.push([vFam(r.id,f),f.pts]))); L.sort((a,b)=>b[1]-a[1]); const u=L[0], n=L[L.length-1];
+  el.textContent=[E&&M?E.t+", "+lcf(M.t)+".":E?E.t+".":M?M.t+".":"", w&&!d.noData?"Балл "+(y?"со вчера "+sg(d.composite-y.c,1)+", ":"")+"за неделю с "+sg(w.c)+" до "+sg(d.composite)+".":"",u&&!d.noData&&u[1]>0&&n[1]<0?"Опора — "+lcf(u[0])+", груз — "+lcf(n[0])+".":""].filter(Boolean).join(" ");
 }
 
 /* ---------- 2. что изменилось ---------- */
@@ -3988,8 +3988,8 @@ function renderChange(BD){
   else if(w!=null) t=Math.abs(w)<3?"За неделю балл почти не изменился":"За неделю балл: "+sg(rows[1].c)+" → "+sg(dec.composite);
   let h=`<span class="q">Что изменилось</span><h3>${esc(t)}</h3><table class="kv c3">${head}<tr><td>Общий балл</td>${dc.map(v=>cell(v,1)).join("")}</tr><tr><td>S&amp;P 500</td>${pp.map(p=>cell(p&&e?(e.v/p.v-1)*100:null,1,"%")).join("")}</tr>`
     +`<tr><td>Риск падения, п.п.</td>${rows.map(r=>cell(r&&r.p!=null&&dec.tail?(dec.tail.p-r.p)*100:null,0,"",true)).join("")}</tr><tr><td>Доля акций</td>${rows.map(r=>r==null||r.r==null?'<td class="soft">—</td>':r.r===dec.rung?'<td class="soft">та же</td>':`<td class="${dec.rung>r.r?"pos":"neg"}">${sg(PCT[dec.rung]-PCT[r.r])}</td>`).join("")}</tr></table>`;
-  if(BD&&pts.some(Boolean)){ const L=[]; BD.rows.forEach(r=>r.fams.forEach(f=>f.cards.forEach(i=>{const c=scoreOf(i,state.data[i.id])/2*100/f.cards.length/r.fams.length*r.w/BD.tw; L.push({n:(VEDGE[i.id]||VW[i.id][0]).replace(/, .*$/,""),v:pts.map(p=>p&&p[i.id]!=null?c-p[i.id]:null)});}))); L.push({n:"Поправка тревог",v:pts.map(p=>p?state.detPts-p.det:null)});
-    const S=L.map(x=>({...x,m:Math.max(Math.abs(x.v[1]||0),Math.abs(x.v[0]||0)*1.5,Math.abs(x.v[2]||0)*.5)})).filter(x=>x.m>=.5).sort((a,b)=>b.m-a.m).slice(0,5), rest=pts.map((p,j)=>p?L.filter(x=>!S.some(y=>y.n===x.n)).reduce((a,x)=>a+(x.v[j]||0),0):null);
+  if(BD&&pts.some(Boolean)){ const L=[]; BD.rows.forEach(r=>r.fams.forEach(f=>f.cards.forEach(i=>{const c=scoreOf(i,state.data[i.id])/2*100/f.cards.length/r.fams.length*r.w/BD.tw; L.push({n:(VEDGE[i.id]||VW[i.id][0]).replace(/, .*$/,""),v:pts.map(p=>p&&p[i.id]!=null?c-p[i.id]:null)});}))); const dw=pts.map(p=>p&&p.det).filter(Boolean).pop(); L.push({n:!state.detPts&&dw?"Тревоги, было "+sg(dw):"Тревоги",v:pts.map(p=>p?state.detPts-p.det:null)});
+    const S=L.map(x=>({...x,m:Math.max(Math.abs(x.v[1]||0),Math.abs(x.v[0]||0)*1.5,Math.abs(x.v[2]||0)*.5)})).filter(x=>x.m>=.5).sort((a,b)=>b.m-a.m).slice(0,5), rest=pts.map((p,j)=>p&&dc[j]!=null?dc[j]-S.reduce((a,x)=>a+(x.v[j]||0),0):null);   /* до изменения балла — чтобы столбец сходился */
     if(rest.some(v=>v!=null&&Math.abs(v)>=.05)) S.push({n:"Остальное",v:rest});
     if(S.length) h+=`<table class="kv c3" style="margin-top:12px"><tr><th>Что сдвинуло балл</th><th></th><th></th><th></th></tr>${S.map(x=>`<tr><td>${esc(x.n)}</td>${x.v.map(v=>v==null?'<td class="soft">—</td>':Math.abs(v)<.05?'<td class="soft">0</td>':cell(v,1)).join("")}</tr>`).join("")}</table>`; }
   el.innerHTML=h;
@@ -4008,13 +4008,15 @@ function renderBars(BD,o){
 }
 
 /* ---------- 4. что рядом: сценарии и ближайшие пороги ---------- */
+/* третий путь вниз — тревоги: одной строкой, что с ними сейчас */
+const detLine=()=>{const on=DETECTORS.filter(d=>(d.last||{}).st==="fired"); return on.length?"Сработала тревога: "+on.map(d=>lcf((DV[d.id]||{n:d.name}).n)).join(", "):"Тревоги спокойны, сработавшая снимет 8–15";};
 const SCEN_N=["Паника на рынке","+ HY выше 450","+ IG выше 100","+ условия жёстче","Или рецессия"], NUMW=["","один удар","два удара","три удара","четыре удара"];
 function renderSwitch(edges,scen){
   const el=$("vSwitch"); if(!el) return; if(!edges.length&&!scen){ el.innerHTML='<span class="q">Что изменило бы долю</span><h3>'+((state.decision||{}).override?"Снимется выключатель — доля вернётся по ступени":"Нет данных для расчёта")+"</h3>"; return; }
   const open=!!el.querySelector("details[open]"), c=(state.pre||{}).score??0; let h='<span class="q">Что изменило бы долю</span>';
   if(scen){ const cum=scen.filter((s,k)=>!SCENARIOS[k].alone), n=cum.findIndex(s=>s.pct<100)+1, lo=Math.min(-30,...scen.map(s=>s.score))-2, hi=Math.max(24,c)+3, X=v=>(v-lo)/(hi-lo)*100, tr=-13;
     h+=`<h3>${n===1?"Долю снизит уже паника на рынке":n?"До 50% — "+NUMW[n]+" сразу"+(scen.some((s,k)=>SCENARIOS[k].alone&&s.pct<100)?" или рецессия":""):"Даже четыре удара не снизят"}</h3><div class="steps" style="--t:${X(tr)}%"><span class="hd"></span><span class="hd">ниже −13</span><span class="hd v">балл</span><span class="hd v">доля</span>`
-      +[{n:"Сейчас",score:c,pct:100},...scen.map((s,k)=>({...s,n:SCEN_N[k]||s.n,alone:SCENARIOS[k].alone}))].map(s=>`<span class="t${s.alone?" sep":""}"${s.t?` title="${esc(s.t)}"`:""}>${esc(s.n)}</span><span class="k${s.alone?" sep":""}"><i class="${s.pct<100?"n":""}" style="left:${X(s.score)}%"></i></span><span class="v${s.alone?" sep":""}">${sg(s.score)}</span><span class="v p${s.alone?" sep":""} ${s.pct<100?"warn":""}">${s.pct}%</span>`).join("")+"</div>"; }
+      +[{n:"Сейчас",score:c,pct:100},...scen.map((s,k)=>({...s,n:SCEN_N[k]||s.n,alone:SCENARIOS[k].alone}))].map(s=>`<span class="t${s.alone?" sep":""}"${s.t?` title="${esc(s.t)}"`:""}>${esc(s.n)}</span><span class="k${s.alone?" sep":""}"><i class="${s.pct<100?"n":""}" style="left:${X(s.score)}%"></i></span><span class="v${s.alone?" sep":""}">${sg(s.score)}</span><span class="v p${s.alone?" sep":""} ${s.pct<100?"warn":""}">${s.pct}%</span>`).join("")+`</div><p class="soft sm1">${esc(detLine())}</p>`; }
   const line=r=>`<tr><td>${esc(VEDGE[r.id]||(VW[r.id]||[r.n])[0])}</td><td>${edgeNow(r)} → <b>${edgeNum(r.e,r.at,r.e.d)}</b></td><td class="${r.ds>0?"pos":"neg"}">${sg(r.ds,1)}</td></tr>`, k=scen?4:9, rest=edges.slice(k);
   h+=`<h3${scen?' class="second"':""}>Ближайшие пороги</h3><table class="kv near"><tr><th></th><th>сейчас → порог</th><th>балл</th></tr>${edges.slice(0,k).map(line).join("")}</table>`
     +(rest.length?`<details class="more all"${open?" open":""}><summary>ещё ${plural(rest.length,"порог","порога","порогов")}</summary><table class="kv near">${rest.map(line).join("")}</table></details>`:"");
@@ -4090,7 +4092,7 @@ async function loadOne(ind){
 const V_VAL={reserves:r=>[fmt(r.x,2),"% ВВП"],spx:r=>[typoMinus(sg(r.x,1)),"%"],vix:r=>[sg(r.x,1),"за 30 дн."],btc:r=>[sg(r.x,0),"%"],claims:r=>null};
 function paintCard(ind,res,err){
   const c=$("card_"+ind.id); if(!c) return; const q=s=>c.querySelector(s); c.classList.remove("loading"); const sc=err||res.zi==null?null:scoreOf(ind,res);
-  if(ind.id==="econ"){ q(".c-val").textContent=err?"—":res.value; q(".c-rows").innerHTML=err?"":econRowsHTML(res.rows); q(".c-note").hidden=!err; q(".c-note").textContent=err?"Ряды экономики не собрались — следующая сборка через 20 минут.":""; if(!err) paintEcon(); return; }
+  if(ind.id==="econ"){ q(".c-val").textContent=err?"—":res.value+". В балл сами эти ряды не входят: занятость и ставки весят в нём "+BLOCKS.macro.w+"%."; q(".c-rows").innerHTML=err?"":econRowsHTML(res.rows); q(".c-note").hidden=!err; q(".c-note").textContent=err?"Ряды экономики не собрались — следующая сборка через 20 минут.":""; if(!err) paintEcon(); return; }
   q(".c-kind").textContent=ind.info?"в балл не входит":ind.lead?"опережающий":"условия сейчас";
   const rw=q(".c-rows"); if(rw) rw.innerHTML=!err&&res.rows?hhRowsHTML(res.rows):"";
   q(".zones").innerHTML=ind.zones.map((z,i)=>`<span class="zone${!err&&i===res.zi?" act":""}">${z.l}${ind.info?"":" · "+sg(z.s)}</span>`).join("");

@@ -394,13 +394,17 @@ try {
         line: document.querySelectorAll("#hero .h-line:not(.hh)").length, title: t("heroTitle"), now: t("colNow"), change: t("colChange"), why: t("whyTitle"), near: t("vSwitch"),
         cards: IND.filter(i => !document.getElementById("card_" + i.id)).map(i => i.id), dets: document.querySelectorAll("#detGrid .det").length, detN: DETECTORS.length, wide: document.documentElement.scrollWidth - innerWidth,
         diary: D.length, was: rowAgo(1) && ptsAt(rowAgo(1)), sum: null, prev: rowAgo(1) };
-      if (out.was) out.sum = Object.values(out.was).reduce((a, v) => a + v, 0);
+      if (out.was) out.sum = Object.entries(out.was).filter(([k]) => k === "det" || k.includes("|")).reduce((a, [, v]) => a + v, 0);
       return out;
     });
     assert.ok(r.pct === "—" || /^\d+%$/.test(r.pct)); assert.equal(r.word, r.d.regimeWord); assert.equal(r.regime, r.d.regime);
     assert.equal(r.line, 1, "линия балла"); assert.ok(r.hist, "docs/history.json загружен"); assert.deepEqual(r.cards, [], "карточки без места на странице"); assert.equal(r.dets, r.detN); assert.ok(r.wide <= 0, "страница едет вбок");
     if (!r.d.noData) for (const k of ["title", "now", "change", "why", "near"]) assert.ok(r[k].length > 10, "пустой ответ: " + k);
-    if (r.sum != null && r.prev) assert.ok(Math.abs(r.sum - r.prev.c) < 3.5, `баллы карточек за ${r.prev.d}: сумма ${r.sum} против ${r.prev.c} в дневнике`);
+    if (r.sum != null && r.prev) assert.ok(Math.abs(r.sum - r.prev.c) < 1.1, `баллы карточек за ${r.prev.d}: сумма ${r.sum} против ${r.prev.c} в дневнике`);
+    /* баллы карточек по сессиям (docs/history.json) дают тот же общий балл, что записан в дневнике */
+    const LF = JSON.parse(readFileSync("scripts/fixtures/spx-ledger-2026-12-22.json", "utf-8")).ledger.diary;
+    const off = await page.evaluate(rows => rows.filter(x => state.hist.cards[x.d]).map(x => { const p = ptsAt(x); let s = p.det; for (const k in p) if (k.includes("|")) s += p[k]; return [x.d, +(Math.max(-100, Math.min(100, s)) - x.c).toFixed(2)]; }), LF);
+    assert.ok(off.length > 40, "сессий сверено: " + off.length); assert.deepEqual(off.filter(x => Math.abs(x[1]) > 0.1), [], "баллы карточек не сходятся с дневником");
     /* цвет экрана — за режимом */
     const c = await page.evaluate(() => { const el = document.querySelector(".sky"), at = g => { document.documentElement.dataset.regime = g; return getComputedStyle(el).backgroundImage; }, a = ["moderate", "elevated", "crisis"].map(at); compute(); return a; });
     assert.equal(new Set(c).size, 3, "небо одного цвета в разных режимах");
