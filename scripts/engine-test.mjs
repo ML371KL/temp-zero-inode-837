@@ -391,7 +391,7 @@ try {
       for (let i = 0; i < 40 && !state.hist; i++) await new Promise(ok => setTimeout(ok, 50));
       const t = id => document.getElementById(id).textContent, d = state.decision, D = diaryRows();
       const out = { pct: document.querySelector("#actionStrip .as-pct").textContent, word: t("vWord"), regime: document.documentElement.dataset.regime, d, hist: !!state.hist,
-        line: document.querySelectorAll("#hero .h-line").length, title: t("heroTitle"), now: t("colNow"), change: t("colChange"), why: t("whyTitle"), near: t("vSwitch"),
+        line: document.querySelectorAll("#hero .h-line:not(.hh)").length, title: t("heroTitle"), now: t("colNow"), change: t("colChange"), why: t("whyTitle"), near: t("vSwitch"),
         cards: IND.filter(i => !document.getElementById("card_" + i.id)).map(i => i.id), dets: document.querySelectorAll("#detGrid .det").length, detN: DETECTORS.length, wide: document.documentElement.scrollWidth - innerWidth,
         diary: D.length, was: rowAgo(1) && ptsAt(rowAgo(1)), sum: null, prev: rowAgo(1) };
       if (out.was) out.sum = Object.values(out.was).reduce((a, v) => a + v, 0);
