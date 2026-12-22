@@ -1,8 +1,8 @@
 // Тест детектора «Паника при здоровой экономике» (v5.7.0). Без сети и без браузера.
 //
 // Проверяется ОРИГИНАЛ: ядро ⟦PANIC-CORE⟧ (slowOf, panicOf) исполняется прямо из docs/index.html, веса блоков — из
-// BLOCKS страницы. Правило: +15, когда на рынке паника (VIX ≥ 30 или VIX/VIX3M ≥ 1,05), а медленный балл — кредит,
-// экономика и ликвидность без рыночных и быстрых карточек — выше +10. Меньше 10 из 15 медленных карточек с данными —
+// BLOCKS страницы. Правило: на рынке паника (VIX ≥ 30 или VIX/VIX3M ≥ 1,05) — поправка растёт с медленным баллом (кредит,
+// экономика и ликвидность без рыночных и быстрых карточек): 0 при +5 и ниже, +15 при +15 и выше (v5.9). Меньше 10 из 15 медленных карточек с данными —
 // балла нет и поправки нет. Контроль — живой снимок 21.11.2026: медленный балл +21,8, VIX 35,9, отношение 1,16 → +15.
 // Запуск: node scripts/panic-test.mjs
 import assert from "node:assert/strict";
@@ -47,8 +47,15 @@ const LIVE = { sofr_iorb: 0, netliq: 1, reserves: -1, rrp: 0, nfci: 1, srf: 1, r
   jpy: 0, goldreal: -1, btc: -1, stagf: 0, oil: 0, cny: 0, dxy: -1, tga: 1, bizd: -1, breadth: 0 };
 const dataOf = (o) => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, s == null ? null : { zi: 0, s }]));
 
-test("правило: пороги и поправка — VIX 30, VIX/VIX3M 1,05, медленный балл > +10, +15, не меньше 10 карточек", () => {
-  assert.deepEqual(PANIC, { vix: 30, term: 1.05, slow: 10, pts: 15, minSlow: 10 });
+test("правило: пороги и поправка — VIX 30, VIX/VIX3M 1,05, медленный балл +5…+15, до +15, не меньше 10 карточек", () => {
+  assert.deepEqual(PANIC, { vix: 30, term: 1.05, lo: 5, hi: 15, pts: 15, minSlow: 10 });
+});
+
+test("поправка плавная: 21,8 → 15; 15 → 15; 10 → 8; 9 → 6; 5 → 0; без обрыва по всей шкале", () => {
+  const f = (s) => panicOf(35, 1.2, s).pts;
+  assert.deepEqual([21.8, 15, 10, 9, 5, 0, -40].map(f), [15, 15, 8, 6, 0, 0, 0]);
+  assert.equal(f(10 - 1e-13), 8, "хвост double не сдвигает округление");
+  for (let s = -20; s < 40; s += 0.1) assert.ok(f(s + 0.1) - f(s) >= 0 && f(s + 0.1) - f(s) <= 1, "скачок у " + s);
 });
 
 test("быстрые карточки — рынок, режимы, вола ставок, импульс HY; все они есть на странице", () => {
@@ -62,7 +69,7 @@ test("живой снимок 21.11.2026: медленный балл +21,8 по
   assert.equal(S.n, 15);
   assert.ok(near(S.score, (25 * 25 + (100 / 6) * 25 + 25 * 15) / 65), String(S.score));   // ликвидность 25, кредит 16,7, макро 25
   assert.equal(Math.round(S.score * 10) / 10, 21.8);
-  assert.deepEqual(panicOf(35.89, 1.16, S.score), { panic: true, healthy: true, on: true, pts: 15 });
+  assert.deepEqual(panicOf(35.89, 1.16, S.score), { panic: true, on: true, pts: 15 });
 });
 
 test("быстрые и справочные карточки медленный балл не двигают", () => {
@@ -73,25 +80,24 @@ test("быстрые и справочные карточки медленный
   assert.ok(near(slowOf(BLOCKS, IND, dataOf(moved), scoreOf).score, base));
 });
 
-test("медленные карточки двигают: IG от 100 → +15,4 (поправка остаётся); и NFCI выше −0,3 → +9,0 (поправки нет)", () => {
+test("медленные карточки двигают: IG от 100 → +15,4 (поправка остаётся); и NFCI выше −0,3 → +9,0 (поправка +6)", () => {
   const ig = slowOf(BLOCKS, IND, dataOf({ ...LIVE, ig: 1 }), scoreOf).score;
   assert.equal(Math.round(ig * 10) / 10, 15.4);
   assert.equal(panicOf(35.9, 1.16, ig).pts, 15);
   const both = slowOf(BLOCKS, IND, dataOf({ ...LIVE, ig: 1, nfci: 0 }), scoreOf).score;
   assert.equal(Math.round(both * 10) / 10, 9.0);
-  assert.deepEqual(panicOf(35.9, 1.16, both), { panic: true, healthy: false, on: false, pts: 0 });
+  assert.deepEqual(panicOf(35.9, 1.16, both), { panic: true, on: true, pts: 6 });
 });
 
-test("границы: паника включительно (30 и 1,05), здоровье строго выше +10, нет данных — нет поправки", () => {
+test("границы: паника включительно (30 и 1,05), ниже — нет поправки; нет данных — нет поправки", () => {
   assert.equal(panicOf(29.99, 1.049, 50).pts, 0);
-  assert.equal(panicOf(30, null, 10.01).pts, 15);
-  assert.equal(panicOf(null, 1.05, 10.01).pts, 15);
-  assert.equal(panicOf(29.99, 1.05, 10.01).pts, 15);
-  assert.equal(panicOf(35, 1.2, 10).pts, 0);
+  assert.equal(panicOf(30, null, 15).pts, 15);
+  assert.equal(panicOf(null, 1.05, 15).pts, 15);
+  assert.equal(panicOf(29.99, 1.05, 15).pts, 15);
   assert.equal(panicOf(35, 1.2, null).pts, 0);
   assert.equal(panicOf(undefined, undefined, 40).pts, 0);
   assert.equal(panicOf(NaN, NaN, 40).pts, 0);
-  assert.deepEqual(panicOf(18, 0.9, 40), { panic: false, healthy: true, on: false, pts: 0 });
+  assert.deepEqual(panicOf(18, 0.9, 40), { panic: false, on: false, pts: 0 });
 });
 
 test("меньше 10 из 15 медленных карточек с данными — балла нет и поправки нет", () => {

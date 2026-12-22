@@ -60,27 +60,53 @@ const SERIES={SOFR:40,IORB:60,WALCL:90,WTREGEN:90,WRESBAL:90,
   PAYEMS:20,DTWEXBGS:160,NFCI:120,DRTSCILM:60,GDP:12,DGS10:170,VXVCLS:170,
   THREEFYTP10:160,WMTSECL1:60,FORLTTOTALNET99996:40,CFNAI:40,
   DFEDTARU:240,BAMLH0A3HYC:520,BAMLH0A1HYBB:520,
-  UMCSENT:620,W875RX1:26,EXHOSLUSM495S:15,MORTGAGE30US:60,DRCCLACBS:150,DRSFRMACBS:150}; /* CPI/зарплаты 26: запас на дыры ряда при расчёте г/г по датам;
+  UMCSENT:620,W875RX1:26,EXHOSLUSM495S:15,MORTGAGE30US:60,DRCCLACBS:150,DRSFRMACBS:150,
+  GDPNOW:8,WEI:20,RRSFS:20,ICSA:60,CPIAUCSL:26,PCEPILFE:26,PERMIT:20}; /* CPI/зарплаты 26: запас на дыры ряда при расчёте г/г по датам;
   v4.15: срочная премия Kim-Wright, кастодия ФРС для иностранных ЦБ, TIC чистые покупки, CFNAI — справочный блок «контекст»;
   v5.0: DCOILWTICO 140 → 300 — нефть меряется отношением к своей средней за год (нужно ≥252 торговых дня);
   DFEDTARU — верх коридора ставки ФРС для карточки «путь ФРС» (2-летка минус ставка);
   BAMLH0A3HYC/BAMLH0A1HYBB — спреды CCC и BB для справочной карточки расслоения кредита;
   v5.3: справочная карточка «Домохозяйства и жильё» — настроения Мичигана (620: все месяцы с 1978 плюс запас),
   реальные доходы без трансфертов, продажи вторичного жилья (NAR отдаёт FRED только ~13 мес.), ипотека 30 лет,
-  просрочка по картам и ипотеке (весь ряд с 1991 — ради пика) */
+  просрочка по картам и ипотеке (весь ряд с 1991 — ради пика);
+  v5.9: «Экономика сейчас» — GDPNow, недельный индекс WEI, реальные продажи, первичные заявки, CPI, базовый PCE, разрешения */
 /* v5.3: у новых рядов в снимке остаются только дата и значение (страница больше ничего не читает) —
    ≈40 КБ вместо ≈100 КБ в каждой сборке, а сборки коммитятся раз в 10–20 минут */
-const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRCCLACBS","DRSFRMACBS"]);
+const SLIM_FRED=new Set(["UMCSENT","W875RX1","EXHOSLUSM495S","MORTGAGE30US","DRCCLACBS","DRSFRMACBS","GDPNOW","WEI","RRSFS","ICSA","CPIAUCSL","PCEPILFE","PERMIT"]);
 const slimFred=(s,j)=>{ if(SLIM_FRED.has(s)&&j&&Array.isArray(j.observations))
   j.observations=j.observations.map(o=>({date:o.date,value:o.value})); return j; };
 /* v4.15: бесключевые источники справочного блока — CFTC (Socrata JSON, спекулятивная позиция в E-mini S&P,
-   ~3,3 года недельных отчётов) и CBOE (CSV подразумеваемой корреляции COR1M). Оба без ключей и без CORS-проблем
+   170 недель: с 16.12.2026 отчёт выходит дважды в неделю, поэтому 340 строк) и CBOE (CSV подразумеваемой корреляции COR1M). Оба без ключей и без CORS-проблем
    на сервере; страница читает их из снимка по ключам cftc:es и cboe:cor1m (см. snapKey в index.html). */
-const CFTC_ES_URL="https://publicreporting.cftc.gov/resource/6dca-aqww.json?market_and_exchange_names=E-MINI%20S%26P%20500%20-%20CHICAGO%20MERCANTILE%20EXCHANGE&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=170&$select=report_date_as_yyyy_mm_dd,open_interest_all,noncomm_positions_long_all,noncomm_positions_short_all";
+const CFTC_ES_URL="https://publicreporting.cftc.gov/resource/6dca-aqww.json?market_and_exchange_names=E-MINI%20S%26P%20500%20-%20CHICAGO%20MERCANTILE%20EXCHANGE&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=340&$select=report_date_as_yyyy_mm_dd,open_interest_all,noncomm_positions_long_all,noncomm_positions_short_all";
 const CBOE_COR1M_URL="https://cdn.cboe.com/api/global/us_indices/daily_prices/COR1M_History.csv";
 /* v5.5: избыточная премия облигаций ФРС (EBP, Gilchrist–Zakrajšek) — месячный CSV с 1973 года, лаг ~месяц.
    В снимок — только [дата, ebp] (~15 КБ); справка к карточке расслоения кредита, в балл не идёт */
 const FRB_EBP_URL="https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv";
+/* v5.9: доходности — с treasury.gov в вечер сессии. FRED отдаёт H.15 на следующий день (медиана 24 часа), а это тот же ряд:
+   за 14 дней декабря 2026 года — ни одного расхождения. Точки Минфина ставятся ТОЛЬКО на даты новее последнего значения
+   FRED; когда FRED догоняет, его точка встаёт на место такой же — пересмотра уведомления не видят. */
+const UST_COL={DGS2:["nominal","2 Yr"],DGS10:["nominal","10 Yr"],DFII10:["real","10 YR"]};
+const ustURL=(kind,ym)=>"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"+ym.slice(0,4)+"/"+ym
+  +"?type=daily_treasury_"+(kind==="real"?"real_yield_curve":"yield_curve")+"&field_tdr_date_value_month="+ym+"&page&_format=csv";
+/* CSV Минфина → {колонка: [[ГГГГ-ММ-ДД, доходность]]}; не CSV или нет нужной колонки — ошибка, а не пустой ряд */
+function parseUST(csv,cols){
+  const lines=String(csv).trim().split(/\r?\n/), cell=l=>l.split(",").map(x=>x.trim().replace(/^"|"$/g,"")), h=cell(lines[0]), out={};
+  for(const c of cols){ const i=h.indexOf(c); if(h[0]!=="Date"||i<0) throw new Error("нет колонки «"+c+"»");
+    out[c]=lines.slice(1).map(cell).map(r=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(r[0]||""), v=r[i]===""?NaN:Number(r[i]);
+      return m&&v>-5&&v<25?[m[3]+"-"+m[1]+"-"+m[2],v]:null;}).filter(Boolean); }
+  return out;
+}
+/* наблюдения FRED (по убыванию даты) + точки Минфина новее последнего значения FRED; прежние точки Минфина из прошлого
+   снимка (src:"ust") переживают сбой сайта, иначе дата карточки откатывалась бы на сутки назад */
+function addUST(obs,rows,prevObs){
+  const last=(obs.find(o=>o.value!==".")||{}).date||"", by=new Map();
+  for(const o of prevObs||[]) if(o.src==="ust"&&o.date>last) by.set(o.date,Number(o.value));
+  for(const [d,v] of rows||[]) if(d>last) by.set(d,v);
+  if(!last||!by.size) return obs;
+  const add=[...by].sort((a,b)=>a[0]<b[0]?1:-1).map(([date,v])=>({date,value:String(v),src:"ust"}));
+  return [...add,...obs.filter(o=>!by.has(o.date))];
+}
 /* ленивые резервы — добираются, если упал первичный путь */
 /* v5.0: резерв SRF — RPONTTLD (все виды обеспечения), а не RPONTSYD (только казначейские): в стрессовые
    дни заметная часть обращений идёт под MBS — 31.10.2025 это 50,35 против 29,4 млрд */
@@ -183,6 +209,19 @@ function closesOf(r){
   return out;
 }
 
+/* v5.9: завершённые сессии ряда свечей — для S&P 500 (^GSPC, ключ yix:GSPC), который идёт в балл. Свеча текущего дня до
+   16:15 по Нью-Йорку — живая цена: в снимок она не попадает, и всё, что читает ключ (страница, уведомитель, дневник),
+   получает только закрытия. 15 минут — на расчёт закрытия; если Yahoo уточнит его позже, следующая сборка возьмёт
+   уточнённое. Две свечи одного дня — остаётся последняя. */
+const etClock=ms=>{const p={};new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
+  .formatToParts(new Date(ms)).forEach(x=>{p[x.type]=x.value;}); return {day:p.year+"-"+p.month+"-"+p.day,min:(+p.hour)*60+(+p.minute)};};
+function doneSessions(rows,nowMs){
+  const et=etClock(nowMs), by=new Map();
+  for(const r of rows){ const d=new Date(r[0]*1000).toISOString().slice(0,10);
+    if(d<et.day||(d===et.day&&et.min>=16*60+15)) by.set(d,r); }
+  return [...by.values()];
+}
+
 /* v5.6: сигнал «всплеск покупок инсайдеров» из панели 840 (SEC Form 4). Файл data/stats.json публикуется раз в сутки
    (~33 КБ, из них нужно поле breadth); в снимок кладётся только оно и в сжатом виде: asOf (последний ПОЛНЫЙ месяц),
    z, surge, thr и история [{m,z,p?}] за ~60 месяцев — p:1 помечает неполный текущий месяц. Страница читает ключ
@@ -221,6 +260,8 @@ function valid(key,j){
   if(key==="insider:breadth")   return /^\d{4}-(0[1-9]|1[0-2])$/.test(j.asOf||"")&&(j.z===null||Number.isFinite(j.z))&&typeof j.surge==="boolean"&&Number.isFinite(j.thr)&&j.thr>0
     &&Array.isArray(j.history)&&j.history.length>=24&&j.history.every((r,i,a)=>r&&/^\d{4}-(0[1-9]|1[0-2])$/.test(r.m||"")&&(r.z===null||Number.isFinite(r.z))&&(i===0||a[i-1].m<r.m))
     &&j.history.some(r=>r.m===j.asOf&&!r.p); /* v5.6: ≥2 лет, месяцы по возрастанию без повторов, asOf — полный месяц истории */
+  if(key==="frb:recprob")       return Array.isArray(j)&&j.length>=2&&j.every(r=>Array.isArray(r)&&/^\d{4}-\d{2}-\d{2}$/.test(r[0])&&r[1]>=0&&r[1]<=1); /* v5.9 */
+  if(key==="sec:capex")         return /^\d{4}-\d{2}-\d{2}$/.test(j.day||"")&&Array.isArray(j.q)&&j.q.length>=5&&j.q.every(r=>r&&/^\d{4}Q[1-4]$/.test(r.q||"")&&r.c>0&&r.o>0&&Object.keys(r.co||{}).length===5); /* v5.9: ≥5 кварталов — нужен год назад */
   if(key==="cftc:es")           return Array.isArray(j)&&j.length>=52&&j.every(r=>r&&r.report_date_as_yyyy_mm_dd&&+r.open_interest_all>0); /* v4.15: ≥1 год недельных отчётов */
   if(key==="cboe:vixpair")      return /^\d{4}-\d{2}-\d{2}$/.test(j.day||"")&&j.vix>5&&j.vix<150&&j.vix3m>5&&j.vix3m<150; /* v5.6.2: пара VIX/VIX3M одной даты */
   return true;
@@ -242,6 +283,45 @@ function vixPair(vixCsv,vix3mCsv,prev,nowMs){
   if(a&&b&&a.day===b.day&&!(ok&&prev.day>a.day)) return {day:a.day,vix:a.v,vix3m:b.v};
   return ok?{day:prev.day,vix:+prev.vix,vix3m:+prev.vix3m}:null;
 }
+/* v5.9: «Деньги под ИИ» — капекс и операционный поток пяти компаний по отчётности SEC (XBRL companyconcept), ключ sec:capex:
+   {day, q:[{q:"2026Q3", end, c, o, co:{MSFT:[капекс, поток],…}}]}, млрд $, 13 кварталов. Квартал попадает в ряд, когда отчитались
+   все пять. У Oracle свой финансовый год: квартал берётся по среднему месяцу (июнь–август → III кв.). Запрос — раз в сутки
+   (до трёх попыток), прошлое значение живёт до следующего отчёта. SEC просит представляться; почты в запросе нет. */
+const SEC_CIK={MSFT:789019,GOOGL:1652044,AMZN:1018724,META:1326801,ORCL:1341439};
+const SEC_CAP=["PaymentsToAcquirePropertyPlantAndEquipment","PaymentsToAcquireProductiveAssets","PaymentsToAcquireOtherPropertyPlantAndEquipment"];
+const SEC_OCF="NetCashProvidedByUsedInOperatingActivities";
+const secURL=(cik,tag)=>"https://data.sec.gov/api/xbrl/companyconcept/CIK"+String(cik).padStart(10,"0")+"/us-gaap/"+tag+".json";
+/* ответ companyconcept → {конец квартала: сумма}: квартал как есть (80–100 дней) или разница накопленных итогов одного года */
+function secQuarters(j){
+  const D=s=>Date.parse(s+"T00:00:00Z")/864e5, best=new Map(), q={};
+  for(const x of (j&&j.units&&j.units.USD)||[]){ if(!x.start||!x.end||!Number.isFinite(x.val)) continue;
+    const k=x.start+"|"+x.end, p=best.get(k); if(!p||String(x.filed)>=String(p.filed)) best.set(k,x); }      /* уточнённый отчёт — вместо первого */
+  const all=[...best.values()].map(x=>({s:x.start,e:x.end,v:x.val,n:D(x.end)-D(x.start)}));
+  for(const x of all) if(x.n>=80&&x.n<=100) q[x.e]=x.v;
+  for(const x of all) if(!(x.e in q)&&[[170,190],[260,285],[350,380]].some(([a,b])=>x.n>=a&&x.n<=b)){
+    const p=all.find(y=>y.s===x.s&&D(x.e)-D(y.e)>=80&&D(x.e)-D(y.e)<=100); if(p) q[x.e]=x.v-p.v; }
+  return q;
+}
+const secLabel=end=>{const m=+end.slice(5,7)-2, y=+end.slice(0,4)+(m<0?-1:0); return y+"Q"+(Math.floor(((m+12)%12)/3)+1);};
+/* {MSFT:{cap:[{…},…по тегам], ocf:{…}},…} → кварталы, где есть все компании; тег капекса — с самым поздним кварталом */
+function secCombine(co){
+  const names=Object.keys(co), T={};
+  for(const t of names){
+    const cap=co[t].cap.filter(q=>Object.keys(q).length).sort((a,b)=>{const x=Object.keys(a).sort().pop(),y=Object.keys(b).sort().pop(); return x<y?1:x>y?-1:Object.keys(b).length-Object.keys(a).length;})[0]||{};
+    for(const e of Object.keys(cap)) if(e in co[t].ocf){ const r=T[secLabel(e)]=T[secLabel(e)]||{co:{},end:""}; r.co[t]=[cap[e]/1e9,co[t].ocf[e]/1e9]; if(t!=="ORCL"&&e>r.end) r.end=e; } }
+  const r3=v=>+v.toFixed(3);
+  return Object.keys(T).sort().filter(k=>names.every(t=>T[k].co[t])).slice(-13).map(k=>{const v=Object.values(T[k].co);
+    return {q:k,end:T[k].end,c:r3(v.reduce((a,x)=>a+x[0],0)),o:r3(v.reduce((a,x)=>a+x[1],0)),co:Object.fromEntries(Object.entries(T[k].co).map(([t,x])=>[t,x.map(r3)]))};});
+}
+async function getSEC(day){
+  const co={};
+  for(const [t,cik] of Object.entries(SEC_CIK)){ co[t]={cap:[],ocf:{}};
+    for(const tag of [...SEC_CAP,SEC_OCF]){ await sleep(150);                    /* SEC просит не чаще 10 запросов в секунду */
+      let j=null; try{ j=await getJSON(secURL(cik,tag),2); }catch(e){ if(!/HTTP 404/.test(String(e&&e.message))) throw new Error(t+" "+(e&&e.message||e)); }   /* 404 — компания тегом не пользуется */
+      if(tag===SEC_OCF) co[t].ocf=secQuarters(j); else if(j) co[t].cap.push(secQuarters(j)); } }
+  return {day,q:secCombine(co)};
+}
+
 /* условный запрос к stats.json панели 840: prev — прошлая копия из снимка, etag — ETag её ответа. Условие шлётся только при годной
    прошлой копии; 304 → копия как есть. Повторы — на сетевой сбой и HTTP-ошибку; «поля ещё нет» повтором не лечится. */
 async function getInsider(prev,etag){
@@ -302,13 +382,23 @@ async function main(){
     return [lines[0],...lines.slice(-400)].join("\n");
   });
 
-  await put("frb:ebp",async()=>{
-    const lines=String(await getTEXT(FRB_EBP_URL)).trim().split(/\r?\n/);
-    const h=lines[0].split(",").map(x=>x.trim().toLowerCase()), di=h.indexOf("date"), ei=h.indexOf("ebp");
-    if(di<0||ei<0) throw new Error("нет колонок date/ebp");
-    return lines.slice(1).map(l=>{const c=l.split(",");return [String(c[di]||"").trim(),+(+c[ei]).toFixed(4)];})
+  /* v5.9: из того же файла — вероятность рецессии на 12 месяцев (est_prob), последние 14 месяцев */
+  let ebpCSV=null;
+  const ebpCol=async(col,k)=>{
+    if(ebpCSV==null) ebpCSV=String(await getTEXT(FRB_EBP_URL));
+    const lines=ebpCSV.trim().split(/\r?\n/), h=lines[0].split(",").map(x=>x.trim().toLowerCase()), di=h.indexOf("date"), ei=h.indexOf(col);
+    if(di<0||ei<0) throw new Error("нет колонок date/"+col);
+    return lines.slice(1).map(l=>{const c=l.split(",");return [String(c[di]||"").trim(),String(c[ei]||"").trim()===""?NaN:+(+c[ei]).toFixed(k)];})
       .filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r[0])&&Number.isFinite(r[1]));
-  });
+  };
+  await put("frb:ebp",()=>ebpCol("ebp",4));
+  await put("frb:recprob",async()=>(await ebpCol("est_prob",4)).slice(-14));
+
+  /* v5.9: отчётность SEC — раз в сутки, не больше трёх попыток; день и число попыток — в meta.sec. Между запросами — прошлая копия. */
+  const secDay=iso(new Date()), secPrev=prevSnap&&prevSnap.responses&&prevSnap.responses["sec:capex"], secM=(prevSnap&&prevSnap.meta&&prevSnap.meta.sec)||{};
+  const secTry={day:secDay,n:secM.day===secDay&&Number.isInteger(secM.n)?secM.n:0};
+  if(!(secPrev&&secPrev.day===secDay)&&secTry.n<3){ secTry.n++; await put("sec:capex",()=>getSEC(secDay)); }
+  if(!R["sec:capex"]&&secPrev&&valid("sec:capex",secPrev)) R["sec:capex"]=secPrev;
 
   /* v5.6: всплеск покупок инсайдеров — одно обращение за прогон, условное по ETag */
   let insiderEtag=(prevSnap&&prevSnap.meta&&typeof prevSnap.meta.insider_etag==="string"&&prevSnap.meta.insider_etag)||"", insiderNew=null;
@@ -442,8 +532,9 @@ async function main(){
   }
   /* ── v5.1: справочный блок «Индексы» (вне балла) — дневные закрытия индексных фондов за ~300 сессий:
      от 52-недельного максимума и к 200-дневной. Dow — DIA, Nasdaq-100 — QQQ, Russell 2000 — IWM,
-     равновзвешенный S&P — RSP; строку S&P страница считает по FRED SP500, как карточку тренда.
-     Котировки самих индексов в публичный снимок не кладём. */
+     равновзвешенный S&P — RSP. Котировки самих индексов в публичный снимок не кладём — кроме S&P 500: он и так лежал
+     там рядом FRED. v5.9: S&P — ^GSPC (yix:GSPC), закрытие в вечер сессии; FRED SP500 приходит через 17–95 часов и
+     остаётся резервом. На 2 511 днях ряды расходятся больше чем на 0,01% дважды. */
   for(const s of ["DIA","QQQ","IWM","RSP"]){
     await sleep(300+Math.random()*500);
     await put("yix:"+s,async()=>{
@@ -452,6 +543,11 @@ async function main(){
       return out.slice(-300);
     });
   }
+  await put("yix:GSPC",async()=>{
+    const out=doneSessions(closesOf(await yahooChart("^GSPC","2y","1d")),Date.now());
+    if(out.length<260) throw new Error("мало точек ("+out.length+")");
+    return out.slice(-300);
+  });
 
   /* ── серверный LLM-судья кандидатов ──
      fh:newsVer: [заголовок, "fact"|"opinion"|"unverified", tсуда, subject, type, driver]; старые записи
@@ -556,6 +652,21 @@ async function main(){
   { const vp=vixPair(R["stq:^vix"],R["stq:^vix3m"],prevSnap&&prevSnap.responses&&prevSnap.responses["cboe:vixpair"],Date.now());
     if(vp&&valid("cboe:vixpair",vp)) R["cboe:vixpair"]=vp; }
 
+  /* ── v5.9: доходности Минфина (UST_COL). Первые 10 дней месяца нужен и прошлый месяц; страницы нового месяца до первой
+     публикации нет (404) — в эти дни это не сбой. Точки ставятся ниже, после слияния с прошлым снимком. ── */
+  const UST={};
+  { const et=etClock(Date.now()).day, dd=+et.slice(8), prevM=new Date(Date.UTC(+et.slice(0,4),+et.slice(5,7)-2,1)).toISOString().slice(0,7);
+    const months=[et.slice(0,7),...(dd<=10?[prevM]:[])].map(m=>m.replace("-",""));
+    for(const kind of ["nominal","real"]){
+      if(late()){ failed.push("ust:"+kind+" — пропущен: дедлайн сборки"); continue; }
+      const keys=Object.keys(UST_COL).filter(k=>UST_COL[k][0]===kind);
+      try{ for(let i=0;i<months.length;i++){
+        let csv; try{ csv=await getTEXT(ustURL(kind,months[i])); }catch(e){ if(i===0&&dd<=5&&/HTTP 404/.test(String(e&&e.message))) continue; throw e; }
+        const p=parseUST(csv,keys.map(k=>UST_COL[k][1]));
+        for(const k of keys) (UST[k]=UST[k]||[]).push(...p[UST_COL[k][1]]);
+      } }catch(e){ failed.push("ust:"+kind+" — "+(e&&e.message||e)); }
+    } }
+
   /* ── слияние с последним удачным снимком: сбой источника ≠ дырка на сайте ──
      v4.9: критерий здоровья fredOk считается ДО подкладок (раньше протухший ключ FRED
      вечно публиковал стареющие данные «успешно»); возраст подкладки меряется от ПЕРВОГО
@@ -591,6 +702,10 @@ async function main(){
       }
     }
   }catch(e){console.log("merge с прошлым снимком пропущен:",String(e&&e.message||e));}
+  for(const k of Object.keys(UST_COL)){                  /* v5.9: точки Минфина поверх ряда FRED — и поверх подложенного из прошлого снимка */
+    const j=R["fred:"+k], pj=prevSnap&&prevSnap.responses&&prevSnap.responses["fred:"+k];
+    if(j&&Array.isArray(j.observations)) R["fred:"+k]={...j,observations:addUST(j.observations,UST[k],pj&&pj.observations)};
+  }
   /* v4.9: слой fh:newsHit не проходит через put()/failed — наследуем его явно при сбое
      Finnhub (иначе один неудачный запуск стирал накопленное 14-дневное окно детекторов) */
   try{
@@ -606,7 +721,7 @@ async function main(){
     ok:Object.keys(R).length, failed, stale_keys,
     meta:{symbols:NEWS_SYMBOLS,
       llm:ANTHROPIC_API_KEY?{model:JUDGE_MODEL,verdicts:(R["fh:newsVer"]||[]).length,judged_now:LLM_JUDGED}:null,
-      ...(insiderEtag?{insider_etag:insiderEtag}:{})},
+      sec:secTry,...(insiderEtag?{insider_etag:insiderEtag}:{})},
     responses:R}));
   console.log(`снимок: ${Object.keys(R).length} источников (fred свежих: ${fredFresh}), сбоев: ${failed.length}`);
   failed.forEach(f=>console.log("  ! "+f));
