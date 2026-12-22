@@ -110,13 +110,13 @@ try {
     const r = await page.evaluate(() => {
       const rows = [...document.querySelectorAll("#card_indices tbody tr")].map(tr => [...tr.children].map(td => td.textContent));
       const snap = buildSnapshot();
-      return { rows, vTail: document.getElementById("vTail").textContent, spxDelta: (state.data.spx || {}).delta || "",
+      return { rows, vTail: Math.round(state.decision.tail.p * 100) + "%", spxDelta: (state.data.spx || {}).delta || "",
         cover: state.decision.coverage, total: IND.filter(i => !i.optional && !i.info).length,
         ai: Object.keys(snap.block_scores).some(t => /^Индексы/.test(t)) || snap.indicators.some(i => /^Индексы/.test(i.block)),
         flagHidden: document.getElementById("idxFlag").hidden };
     });
     assert.deepEqual(r.rows.map(x => x[0]), ["S&P 500", "Dow Jones", "Nasdaq-100", "Russell 2000", "S&P равновзв."]);
-    assert.equal(r.rows[0][3], r.vTail, "риск −10% строки S&P = карточка риска вердикта");
+    assert.equal(r.rows[0][3], r.vTail, "риск −10% строки S&P = модель вердикта");
     const m = /^([+−-]?)(\d+,\d)%/.exec(r.spxDelta);
     if (m) assert.equal(r.rows[0][2].replace("−", "-"), (m[1] === "+" ? "+" : m[1] ? "-" : "") + m[2] + "%", "к 200-дн. строки S&P = карточка тренда");
     for (const row of r.rows) assert.ok(row.slice(1).every(c => c === "—" || /^[+−]?\d+(,\d)?%$/.test(c)), "формат чисел: " + row.join(" | "));
@@ -196,7 +196,7 @@ try {
   });
   await test("v5.9: риск падения не зависит от поправки паники; поправка входит в общий балл", async () => {
     const r = await page.evaluate(() => {
-      const keep = [state.vix, state.vixTerm], rec = () => ({ c: state.decision.composite, p: state.decision.tail && state.decision.tail.p, pts: state.panicPts, idx: document.querySelector("#idx_spx td:last-child").textContent, small: document.getElementById("vTailHist").textContent, note: !document.getElementById("vTailNote").hidden, size: ["vTail", "vTailHist"].map(id => getComputedStyle(document.getElementById(id)).fontSize) });
+      const keep = [state.vix, state.vixTerm], rec = () => ({ c: state.decision.composite, p: state.decision.tail && state.decision.tail.p, pts: state.panicPts, idx: document.querySelector("#idx_spx td:last-child").textContent, small: document.getElementById("vTail").textContent, avg: document.getElementById("vTailAvg").textContent, want: tailRange(state.decision.tail.p, TAIL_HIST.find(b => b[2] === state.decision.tail.band)), note: !document.getElementById("vTailNote").hidden });
       state.vix = 18; state.vixTerm = 0.9; compute(); const calm = rec();
       state.vix = 36; state.vixTerm = 1.2; compute(); const panic = rec();
       [state.vix, state.vixTerm] = keep; compute(); return { calm, panic, slow: state.slowScore };
@@ -205,8 +205,8 @@ try {
     const want = Math.round(15 * Math.max(0, Math.min(1, (r.slow - 5) / 10)) + 1e-9);
     assert.equal(r.panic.pts, want); assert.ok(Math.abs(r.panic.c - r.calm.c - want) < 0.011, JSON.stringify(r));
     assert.equal(r.panic.p, r.calm.p, "риск на плитке"); assert.equal(r.panic.idx, r.calm.idx, "риск в «Индексах»");
-assert.match(r.calm.small, /^\d+%$/); assert.equal(r.calm.note, false); assert.equal(r.calm.size[0], r.calm.size[1], "риск по модели и по истории — одним кеглем");
-    assert.equal(r.panic.small, r.calm.small, "частота по истории — по баллу без поправки паники"); assert.equal(r.panic.note, want > 0, "пометка «без поправки паники»");
+    const [lo, hi] = r.calm.want; assert.equal(r.calm.small, (lo === hi ? lo : lo + "–" + hi) + "%", "риск — один диапазон"); assert.ok(lo <= Math.round(r.calm.p * 100) && Math.round(r.calm.p * 100) <= hi, "модель внутри диапазона"); assert.equal(r.calm.avg, "обычно 17%"); assert.equal(r.calm.note, false);
+    assert.equal(r.panic.small, r.calm.small, "диапазон — по баллу без поправки паники"); assert.equal(r.panic.note, want > 0, "пометка «без поправки паники»");
   });
   await test("v6.0.1: вердикт говорит, что видит панель, а не куда пойдёт рынок; виден и на телефоне", async () => {
     const r = await page.evaluate(() => {
