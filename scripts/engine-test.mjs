@@ -201,7 +201,7 @@ try {
     const want = Math.round(15 * Math.max(0, Math.min(1, (r.slow - 5) / 10)) + 1e-9);
     assert.equal(r.panic.pts, want); assert.ok(Math.abs(r.panic.c - r.calm.c - want) < 0.011, JSON.stringify(r));
     assert.equal(r.panic.p, r.calm.p, "риск на плитке"); assert.equal(r.panic.idx, r.calm.idx, "риск в «Индексах»");
-    assert.match(r.calm.small, /^при балле \S+( −?\d+)? бывало \d+%, в среднем 17%$/); if (want) assert.match(r.panic.small, /без поправки паники/);
+    assert.match(r.calm.small, /^по истории при таком балле — \d+%$/); if (want) assert.match(r.panic.small, /без поправки паники/);
   });
   await test("v5.4: новостные детекторы считают только отступления; заморозку дают только сработавшие", async () => {
     const r = await page.evaluate(() => {
@@ -339,7 +339,7 @@ try {
     assert.match(ins.since, /^\d{4}-\d{2}-01$/); assert.match(ins.until, /^\d{4}-\d{2}-\d{2}$/);
     if (ins.lifting) {
       assert.match(r.on.stripText, /Правило инсайдеров: 100% нормы до [а-я]{3} \d{4} \(всплеск покупок: [а-я]{3} \d{4}, z 2,6\)\. С [а-я]{3} \d{4}: [+−]?\d+,\d п\.п\. к модели \(модель — \d+%\)\./);
-      assert.match(r.on.stripText, /^100%\s*доля акций от вашей нормы/i);
+      assert.match(r.on.stripText, /^доля акций\s*100%\s*от вашей нормы/i);
       assert.match(r.on.stripText, /По модели: /);
     } else assert.ok(!/Правило инсайдеров/.test(r.on.stripText), "модель уже 100% — строки нет");
     assert.match(r.on.aiObj.insider_rule, /правило всплеска покупок инсайдеров \(включено владельцем\): 100% нормы с /);
@@ -350,7 +350,7 @@ try {
       assert.equal(x.decObj.insider.eff, 100, name + ": доля после правила");
       assert.equal(x.decObj.insider.final, cap, name + ": итоговая доля");
       assert.equal(x.decObj.pct, base.pct, name + ": доля модели прежняя");
-      assert.match(x.stripText, new RegExp("^" + cap + "%\\s*доля акций от вашей нормы", "i"));
+      assert.match(x.stripText, new RegExp("^доля акций\\s*" + cap + "%\\s*от вашей нормы", "i"));
       assert.match(x.stripText, /Вы держите/, name);
       if (x.decObj.insider.lifting) assert.match(x.stripText, /Поправка владельца старше правила\./, name);
     }

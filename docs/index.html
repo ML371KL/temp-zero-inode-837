@@ -100,13 +100,13 @@
   .sky{background:linear-gradient(180deg,var(--sky1),var(--sky2));color:var(--on);display:grid;grid-template-columns:minmax(0,calc(var(--g) + 372px)) minmax(0,1fr)}
   .sky .say{padding:18px 28px 16px var(--g);display:flex;flex-direction:column}
   .regime{align-self:flex-start;font-size:12px;font-weight:650;letter-spacing:.05em;background:var(--on-dim);border-radius:6px;padding:5px 10px}
-  .as-pct{display:block;font-size:104px;line-height:.92;font-weight:650;letter-spacing:-.045em;margin:12px 0 8px}
+  .as-eye{display:block;font-size:17px;font-weight:600}.as-pct{display:block;font-size:104px;line-height:.92;font-weight:650;letter-spacing:-.045em;margin:6px 0 8px}
   .as-cap{font-size:14px;color:var(--on);display:block}.as-cap em{font-style:normal;color:var(--on-soft)}
   .as-act{margin-top:10px;font-size:14px;line-height:1.4;color:var(--on-soft)}
   .as-own{margin-top:10px;font-size:14px;line-height:1.4;padding:9px 12px;border-radius:8px;background:var(--on-fill);color:var(--on)}
-  .risk{margin-top:auto;padding-top:16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}
+  .lead{display:none}.risk{margin-top:auto;padding-top:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}
   .risk b{font-size:42px;line-height:1;font-weight:650;letter-spacing:-.03em}.risk span{font-size:14px;line-height:1.3}
-  .risk small{grid-column:1/-1;font-size:13px;color:var(--on-soft)}
+  .risk .regime{grid-column:1/-1;justify-self:start;margin-bottom:4px}.risk small{grid-column:1/-1;font-size:13px;color:var(--on-soft)}
   .chart{padding:16px 0 0;display:flex;flex-direction:column}
   .chart .cap{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;padding-right:var(--g)}
   .chart h2{font-size:20px;line-height:1.2}.chart h2 span{color:var(--on-soft);font-weight:500}
@@ -158,7 +158,7 @@
   .steps .k{position:relative;background:linear-gradient(90deg,color-mix(in srgb,var(--z50) 34%,transparent) var(--t),transparent var(--t)) }.steps .k::after{content:"";position:absolute;left:var(--t);top:0;bottom:0;width:1px;background:var(--warn)}
   .steps .k i{position:absolute;top:6px;width:9px;height:9px;border-radius:50%;background:var(--up);margin-left:-4px;z-index:1}.steps .k i.n{background:var(--warn)}
   .steps .sep{margin-top:4px}
-  .steps .hd{font-size:12px;font-weight:500;color:var(--soft);height:18px;line-height:18px;background:none}
+  .steps .hd:nth-child(2){color:var(--warn);text-align:left}.steps .hd{font-size:12px;font-weight:500;color:var(--soft);height:18px;line-height:18px;background:none}
   .c3{table-layout:fixed}.c3 th:first-child{width:auto;overflow:visible}.c3 th:nth-child(n+2){width:55px}.c3 td:first-child{white-space:nowrap}
   .radar{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--warn);font-weight:500}
   .near td:nth-child(2){color:var(--soft)}.near td:nth-child(2) b{color:var(--ink);font-size:13px}.near td:last-child{font-weight:600}
@@ -261,8 +261,10 @@
     .sky{grid-template-columns:minmax(0,calc(var(--g) + 316px)) minmax(0,1fr)}.sky .say{padding-right:20px}}
   @media(max-width:820px){
     :root{--g:max(16px,env(safe-area-inset-left,0px))}
-    .sky{grid-template-columns:minmax(0,1fr)}.sky .say{padding:18px var(--g) 4px}.risk{margin-top:16px;padding-top:0}
-    .chart{padding-top:20px}.chart .cap{padding:0 var(--g);flex-direction:column;gap:10px}.chart h2{font-size:20px}.seg button{height:36px;padding:0 14px}#hero{height:330px}
+    .sky{grid-template-columns:minmax(0,1fr)}.sky .say{padding:14px var(--g) 0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 14px;align-items:start}#actionStrip,.risk{display:contents}
+    .as-eye{grid-area:1/1;align-self:center}.risk .regime{grid-area:1/2;margin:0;padding:4px 8px}.as-pct{grid-area:2/1;font-size:72px;margin:8px 0 4px}.risk b{grid-area:2/2;font-size:72px;letter-spacing:-.045em;line-height:.92;margin:8px 0 4px}
+    .as-cap{grid-area:3/1;font-size:13px}.risk span{grid-area:3/2;font-size:13px}.risk small{grid-area:4/2;font-size:12px;margin-top:3px}.as-own,.as-act,.lead{grid-column:1/-1}.as-act.calm{display:none}.lead{display:block;font-size:14px;line-height:1.4;margin-top:12px}
+    .chart{padding-top:14px}.chart .cap{display:contents}.chart h2{font-size:17px;padding:0 var(--g)}.seg{order:3;align-self:flex-start;margin:2px var(--g) 12px}.seg button{height:36px;padding:0 14px}#hero{height:258px}
     .two,.c-body{grid-template-columns:minmax(0,1fr)}h2{font-size:24px}.band{padding-top:42px}
     .card>summary{grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 0}.c-name{grid-column:1;grid-row:1}.c-score{grid-column:2;grid-row:1;align-self:start}.c-now{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}
     .card>summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.c-name{grid-column:1/-1;padding-right:70px}.c-score{grid-column:2;justify-self:end}.c-delta{white-space:normal}.c-spark,.c-zone{margin-top:4px}.c-zone .zone-t{padding-top:10px}.c-spark:empty{display:none}.c-spark:empty+.c-zone{grid-column:1/-1}
@@ -273,7 +275,7 @@
     .eps .eps-cc{display:none}.eps-cn{display:block;font-size:13px;color:var(--soft)}
     .contrib th:nth-child(2),.contrib td:nth-child(2){display:none}
   }
-  @media(max-width:560px){.top{gap:10px}.station .num,.top .right .updated{display:none}.note{display:block}.note b,.note span{display:inline}.note b{margin:0 6px 0 5px}.four{grid-template-columns:minmax(0,1fr);gap:28px}.four>div+div::before{left:0;right:0;top:-14px;bottom:auto;width:auto;height:1px}
+  @media(max-width:560px){.top{gap:10px}.station .num,.updated .lg,#refreshBtn{display:none}.note{display:block}.note b,.note span{display:inline}.note b{margin:0 6px 0 5px}.four{grid-template-columns:minmax(0,1fr);gap:28px}.four>div+div::before{left:0;right:0;top:-14px;bottom:auto;width:auto;height:1px}
     .sm{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px}.sm .v b{font-size:20px}.sm .v{flex-wrap:wrap;gap:0 7px}.sm .n{display:block}.sm .n span{display:block;margin-top:1px}
     .cal{gap:0 5px}.cal .l{font-size:12px}.cal .pair i::before{font-size:12px}.btn{height:38px}.plain td{font-size:13px}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -298,9 +300,9 @@
   <div class="override-banner w" id="overrideBanner" hidden></div>
   <section class="sky" aria-label="Доля акций и риск">
     <div class="say">
-      <div class="regime" id="vWord">ЗАГРУЗКА…</div>
-      <div id="actionStrip"><span class="as-pct">—</span></div>
-      <div class="risk" title="Вероятность, что S&amp;P 500 в ближайшие 3 месяца закроется на 10% и более ниже сегодняшнего уровня: модель по баллу, 2000–2026. Поправка паники в расчёт риска не входит"><b id="vTail">—</b><span>риск, что S&amp;P упадёт на&nbsp;10%+ за&nbsp;3&nbsp;месяца</span><small><span id="vTailHist"></span></small></div>
+      <div id="actionStrip"><span class="as-eye">Доля акций</span><span class="as-pct">—</span></div>
+      <p class="lead" id="lead"></p>
+      <div class="risk" title="Вероятность, что S&amp;P 500 в ближайшие 3 месяца закроется на 10% и более ниже сегодняшнего уровня: модель по баллу, 2000–2026. В среднем за всю историю — 17%. Поправка паники в расчёт риска не входит"><div class="regime" id="vWord">ЗАГРУЗКА…</div><b id="vTail">—</b><span>риск, что S&amp;P упадёт на&nbsp;10%+ за&nbsp;3&nbsp;месяца</span><small id="vTailHist"></small></div>
     </div>
     <div class="chart">
       <div class="cap"><h2 id="heroTitle">Общий балл</h2>
@@ -3801,10 +3803,10 @@ const VW={
  dxy:["Доллар за 60 дней","дорожает — давит на весь мир"],btc:["Биткоин от максимума","первым чувствует отток денег"],goldreal:["Золото","растёт вопреки ставкам — бегут из доллара"],
  oil:["Нефть WTI","шкала — к средней за год"],jpy:["Иена","резко крепнет — сворачивают кэрри"],cny:["Юань за 60 дней","слабеет — экспорт дефляции"],stagf:["Стагфляция","инфляция растёт, рынок падает"],
  ai_cash:["Капекс к своему потоку","хватает ли своих денег на стройку ИИ"],ai_bet:["Корзина капекса против S&P","верит ли рынок в отдачу"]};
-const VFAM={"credit|sloos":"Стандарты банков","macro|real10":"Реальная ставка","regime|cny":"Юань","plumb|price":"Деньги на ночь","plumb|qty":"Объём ликвидности","credit|hy":"HY-спред","market|spx":"Тренд S&P 500","market|vix":"VIX спадает","regime|btc":"Биткоин","regime|dxy":"Доллар","plumb|nfci":"Финансовые условия","macro|claims":"Длящиеся заявки","macro|curve":"Кривая ставок","macro|policy":"Путь ФРС","regime|oil":"Нефть","market|vixterm":"VIX к VIX3M"};
+const VFAM={"credit|sloos":"Стандарты банков","macro|real10":"Реальная ставка","regime|cny":"Юань","plumb|price":"Деньги на ночь","plumb|qty":"Объём ликвидности","credit|hy":"HY-спред","market|spx":"Тренд S&P 500","regime|btc":"Биткоин","regime|dxy":"Доллар","plumb|nfci":"Финансовые условия","macro|claims":"Длящиеся заявки","macro|curve":"Кривая ставок","macro|policy":"Путь ФРС","regime|oil":"Нефть","market|vixterm":"VIX к VIX3M"};
 const vFam=(bid,f)=>VFAM[bid+"|"+f.key]||(VW[f.cards[0].id]||[shortName(f.cards[0].name)])[0];
-/* имена в таблице порогов: в узкую колонку */
-const VEDGE={spx:"S&P к 200-дневной",sloos:"Стандарты банков",netliq:"Чистая ликвидность",reserves:"Резервы, % ВВП",ratevol:"Волатильность ставок",payrolls:"Найм, тыс.",policy:"Путь ФРС, б.п.",claims:"Длящиеся заявки",goldreal:"Золото за 30 дней",oil:"Нефть к средней",jpy:"Иена за 30 дней",stagf:"Ожидания инфляции",real10:"Реальная ставка, б.п.",curve:"Кривая ставок, б.п.",sofr_iorb:"SOFR − IORB, б.п."};
+/* имена в узкую колонку: пороги, карта, перемены */
+const VEDGE={hy:"HY-спред, б.п.",ig:"IG-спред, б.п.",spx:"S&P к 200-дневной",sloos:"Стандарты банков",netliq:"Чистая ликвидность",reserves:"Резервы, % ВВП",ratevol:"Волатильность ставок",payrolls:"Найм, тыс.",policy:"Путь ФРС, б.п.",claims:"Длящиеся заявки",goldreal:"Золото за 30 дней",oil:"Нефть к средней",jpy:"Иена за 30 дней",stagf:"Ожидания инфляции",real10:"Реальная ставка, б.п.",curve:"Кривая ставок, б.п.",sofr_iorb:"SOFR − IORB, б.п."};
 /* мониторы по темам: карточки балла — блоки движка, рядом то же по теме, но вне балла */
 const VGROUPS=[
  {b:"credit",t:"Кредит",d:"здесь кризисы видны раньше всего",x:["credit_q","bdc_px","bizd"]},
@@ -3882,17 +3884,19 @@ const KCARDS=["sofr_iorb","netliq","reserves","rrp","nfci","srf","ratevol","hy",
 const diaryRows=()=>((state.ledger&&state.ledger.diary)||[]).filter(r=>r&&/^\d{4}-\d\d-\d\d$/.test(r.d)&&Number.isFinite(r.c)).slice().sort((a,b)=>a.d<b.d?-1:1);
 /* строка n сессий назад от сегодняшней */
 const rowAgo=n=>{const D=diaryRows().filter(r=>r.d<(state.pre||state.decision||{}).dataAsOf); return D[D.length-n]||null;};
-/* пункты семей на прошлую сессию — той же breakdownOf */
+/* пункты семей и карточек на прошлую сессию — той же breakdownOf */
 function ptsAt(row){
   if(!row) return null; const C=state.hist&&state.hist.cards&&state.hist.cards[row.d], k=typeof row.k==="string"?row.k:C&&C.k, dp=Number.isFinite(row.dp)?row.dp:typeof row.k==="string"?0:C?C.dp:0;
   if(!k||k.length!==KCARDS.length) return null;
   const data={}; KCARDS.forEach((id,i)=>{ if(k[i]!=="-") data[id]={zi:0,s:+k[i]-2}; });
-  const B=breakdownOf(BLOCKS,IND,data,(i,r)=>r.s,[]), out={}; B.rows.forEach(r=>r.fams.forEach(f=>{out[r.id+"|"+f.key]=f.pts;})); out.det=dp; return out;
+  const B=breakdownOf(BLOCKS,IND,data,(i,r)=>r.s,[]), out={}; B.rows.forEach(r=>r.fams.forEach(f=>{out[r.id+"|"+f.key]=f.pts; f.cards.forEach(i=>{out[i.id]=data[i.id].s/2*100/f.cards.length/r.fams.length*r.w/B.tw;});})); out.det=dp; return out;
 }
 const spxAgo=n=>{const s=(spxNow()||{}).rows; return s&&s.length>n?s[s.length-1-n]:null;};
 
 /* ---------- главный график: балл над порогом доли, под ним S&P 500 ---------- */
 let heroMode="q";
+/* почему доля держалась ниже при балле выше порога: в этот день стояла сработавшая тревога, она замораживает повышение */
+const heldWhy=day=>{const e=detEpisodes(state.ledger&&state.ledger.diary,DET_EP_SEEDS,50).find(x=>x.peak==="fired"&&x.from<=day&&x.to>=day&&["fund","capex","bdc"].includes(x.det)); return e?"тревога: "+DET_SHORT[e.det].toLowerCase():"";};
 function heroRows(){
   const dec=state.decision||{}, D=diaryRows().map(r=>({t:+isoD(r.d),d:r.d,c:r.c,r:r.r,s:r.spx,p:r.p,live:1}));
   const now={t:+isoD(dec.dataAsOf||iso(new Date())),d:dec.dataAsOf,c:dec.composite,r:dec.rung,s:(spxAgo(0)||{}).v,p:dec.tail&&dec.tail.p,live:1};
@@ -3915,8 +3919,8 @@ function drawHero(){
     G+=`<rect class="h-ground" x="0" width="${w}" y="${Y(b50)}" height="${Math.min(y1,Y(b0))-Y(b50)}"/>`+(Y(b0)<y1-1?`<rect class="h-deep" x="0" width="${w}" y="${Y(b0)}" height="${y1-Y(b0)}"/>`:"");
     /* сессии с долей ниже 100% */
     for(let i=0;i<P.length;i++){ if(P[i].r>=2||P[i].r==null) continue; let j=i; while(j+1<P.length&&P[j+1].r===P[i].r) j++; const a=X(P[i]), b=j+1<P.length?X(P[j+1]):X(P[j])+4;
-      G+=`<rect class="${P[i].r===1?"h-held":"h-held0"}" x="${a}" width="${Math.max(2,b-a)}" y="${y0}" height="${Y(b50)-y0}"/><rect class="${P[i].r===1?"h-hb":"h-hb0"}" x="${a}" width="${Math.max(2,b-a)}" y="${y0}" height="3"/>`; if(q&&b-a>70) G+=`<text class="h-t" x="${(a+b)/2}" y="${y0+18}" text-anchor="middle">держали ${[0,50][P[i].r]}%</text>`; i=j; }
-    G+=`<line class="h-ax" x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}"/><text class="h-t" x="${x0+2}" y="${Y(0)-5}">0</text>`;
+      G+=`<rect class="${P[i].r===1?"h-held":"h-held0"}" x="${a}" width="${Math.max(2,b-a)}" y="${y0}" height="${Y(b50)-y0}"/><rect class="${P[i].r===1?"h-hb":"h-hb0"}" x="${a}" width="${Math.max(2,b-a)}" y="${y0}" height="3"/>`; if(q&&b-a>24) G+=`<text class="h-t" x="${(a+b)/2}" y="${y0+18}" text-anchor="middle">${b-a>84?"держали ":""}${[0,50][P[i].r]}%</text>`; const why=q&&b-a>100?heldWhy(P[i].d):""; if(why) G+=`<text class="h-t" x="${(a+b)/2}" y="${y0+34}" text-anchor="middle">${esc(why)}</text>`; i=j; }
+    G+=`<line class="h-ax" x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}"/><text class="h-t" x="${x0+2}" y="${Y(0)-5}">0</text>`; if(hi>24) G+=`<line class="h-ax" x1="0" x2="${w}" y1="${Y(20)}" y2="${Y(20)}" opacity=".6"/><text class="h-t" x="${x0+2}" y="${Y(20)-5}">+20</text>`;
     if(q) G+=`<text class="h-g50" x="${x0+2}" y="${Y(b50)+17}">ниже ${sg(b50)} — доля 50%</text>`; else G+=`<text class="h-g50" x="${x1+13}" y="${(Y(b50)+Y(b0))/2+5}">доля 50%</text>`;
     if(y1-Y(b0)>13) G+=q?`<text class="h-g0" x="${x0+2}" y="${Math.min(y1-3,Y(b0)+15)}">ниже ${sg(b0)} — доля 0%</text>`:`<text class="h-g0" x="${x1+13}" y="${Math.min(Y(b0)+20,(Y(b0)+y1)/2+5)}">доля 0%</text>`;
     G+=`<path class="h-line hh${q?"":" thin"}" d="${pathOf(P,X,p=>Y(p.c))}"/><path class="h-line${q?"":" thin"}" d="${pathOf(P,X,p=>Y(p.c))}"/>`;
@@ -3925,8 +3929,8 @@ function drawHero(){
     /* S&P 500 — отдельное поле с той же осью времени */
     const S=P.filter(p=>p.s>0); if(S.length>1){ const lg=heroMode==="all", f=v=>lg?Math.log(v):v, a=Math.min(...S.map(p=>f(p.s))), b=Math.max(...S.map(p=>f(p.s))), YS=v=>yS+18+(b-f(v))/((b-a)||1)*(hs-24);
       G+=`<path class="h-spxfill" d="${pathOf(S,X,p=>YS(p.s))}L${X(S[S.length-1])} ${h-ax}L${X(S[0])} ${h-ax}Z"/><path class="h-spx" d="${pathOf(S,X,p=>YS(p.s))}"/>`;
-      const mx=S.reduce((m,p)=>p.s>m.s?p:m), mn=S.reduce((m,p)=>p.s<m.s?p:m), e=S[S.length-1], n0=v=>hhNum(v,0), lab=(p,dy)=>{const x=X(p); return `<text class="h-t" x="${Math.max(x0+2,Math.min(x,x1-60))}" y="${YS(p.s)+dy}" text-anchor="${x<x0+50?"start":"middle"}">${n0(p.s)}</text>`;};
-      if(q) G+=lab(mx,-5)+(mn.t<e.t-9*864e5||mn===e?"":""); if(q&&mn!==e) G+=`<text class="h-t" x="${X(mn)-7}" y="${YS(mn.s)+4}" text-anchor="end">${n0(mn.s)}</text>`;
+      const mx=S.reduce((m,p)=>p.s>m.s?p:m), mn=S.reduce((m,p)=>p.s<m.s?p:m), e=S[S.length-1], n0=v=>hhNum(v,0), lab=(p,dy)=>{const x=X(p); return `<text class="h-t" x="${Math.max(x0+2,Math.min(x,x1-60))}" y="${YS(p.s)+dy}" text-anchor="${x<x0+70?"start":"middle"}">${n0(p.s)}${phone?"":", "+dShort(new Date(p.t))}</text>`;};
+      if(q) G+=lab(mx,-5)+(mn.t<e.t-9*864e5||mn===e?"":""); if(q&&mn!==e) G+=`<text class="h-t" x="${X(mn)-7}" y="${YS(mn.s)+4}" text-anchor="end">${n0(mn.s)}${phone?"":", "+dShort(new Date(mn.t))}</text>`;
       const ye=Math.max(yS+22,Math.min(h-ax-14,YS(e.s)+2)); G+=`<text class="h-b" x="${xl+13}" y="${ye-3}">${n0(e.s)}</text><text class="h-t" x="${xl+13}" y="${ye+12}">S&amp;P 500</text>`; }
     timeTicks(t0,t1,x1-x0).forEach(([t,l])=>{const x=X({t}); if(x>=x0-1&&x<x1+20) G+=`<line class="h-ax" x1="${x}" x2="${x}" y1="${yS+4}" y2="${h-ax}"/><text class="h-t" x="${x}" y="${h-7}" text-anchor="${x<x0+12?"start":"middle"}">${l}</text>`;});
     svg.innerHTML=G;
@@ -3968,6 +3972,12 @@ function renderNow(){
   el.innerHTML=h;
 }
 
+/* день одной фразой — на телефоне, где четыре ответа уходят ниже первого экрана */
+function renderLead(){
+  const el=$("lead"); if(!el) return; const E=econVerdict(), M=marketVerdict(), d=state.decision, w=rowAgo(5), BD=state.breakdown, L=[]; if(BD) BD.rows.forEach(r=>r.fams.forEach(f=>L.push([vFam(r.id,f),f.pts]))); L.sort((a,b)=>b[1]-a[1]); const u=L[0], n=L[L.length-1];
+  el.textContent=[E&&M?E.t+", "+lcf(M.t)+".":E?E.t+".":M?M.t+".":"", w&&!d.noData?(Math.abs(d.composite-w.c)<3?"Балл за неделю почти не изменился":"За неделю балл "+(d.composite>w.c?"вырос":"упал")+" с "+sg(w.c)+" до "+sg(d.composite))+(u&&u[1]>0&&n[1]<0?": опора — "+lcf(u[0])+", груз — "+lcf(n[0])+".":"."):""].filter(Boolean).join(" ");
+}
+
 /* ---------- 2. что изменилось ---------- */
 function renderChange(BD){
   const el=$("colChange"), dec=state.decision; if(!el||!dec) return; const N=[1,5,21], rows=N.map(rowAgo), pts=rows.map(r=>r&&ptsAt(r)), pp=[state.data&&1&&spxAgo(1),spxAgo(5),spxAgo(21)], e=spxAgo(0), PCT=[0,50,100];
@@ -3978,8 +3988,9 @@ function renderChange(BD){
   else if(w!=null) t=Math.abs(w)<3?"За неделю балл почти не изменился":"За неделю балл: "+sg(rows[1].c)+" → "+sg(dec.composite);
   let h=`<span class="q">Что изменилось</span><h3>${esc(t)}</h3><table class="kv c3">${head}<tr><td>Общий балл</td>${dc.map(v=>cell(v,1)).join("")}</tr><tr><td>S&amp;P 500</td>${pp.map(p=>cell(p&&e?(e.v/p.v-1)*100:null,1,"%")).join("")}</tr>`
     +`<tr><td>Риск падения, п.п.</td>${rows.map(r=>cell(r&&r.p!=null&&dec.tail?(dec.tail.p-r.p)*100:null,0,"",true)).join("")}</tr><tr><td>Доля акций</td>${rows.map(r=>r==null||r.r==null?'<td class="soft">—</td>':r.r===dec.rung?'<td class="soft">та же</td>':`<td class="${dec.rung>r.r?"pos":"neg"}">${sg(PCT[dec.rung]-PCT[r.r])}</td>`).join("")}</tr></table>`;
-  if(BD&&pts.some(Boolean)){ const L=[]; BD.rows.forEach(r=>r.fams.forEach(f=>{const k=r.id+"|"+f.key; L.push({n:vFam(r.id,f).replace("VIX спадает","VIX за 30 дней"),v:pts.map(p=>p&&p[k]!=null?f.pts-p[k]:null)});})); L.push({n:"Тревоги событий",v:pts.map(p=>p?state.detPts-p.det:null)});
-    const S=L.map(x=>({...x,m:Math.max(Math.abs(x.v[1]||0),Math.abs(x.v[0]||0)*1.5,Math.abs(x.v[2]||0)*.5)})).filter(x=>x.m>=.5).sort((a,b)=>b.m-a.m).slice(0,6);
+  if(BD&&pts.some(Boolean)){ const L=[]; BD.rows.forEach(r=>r.fams.forEach(f=>f.cards.forEach(i=>{const c=scoreOf(i,state.data[i.id])/2*100/f.cards.length/r.fams.length*r.w/BD.tw; L.push({n:(VEDGE[i.id]||VW[i.id][0]).replace(/, .*$/,""),v:pts.map(p=>p&&p[i.id]!=null?c-p[i.id]:null)});}))); L.push({n:"Поправка тревог",v:pts.map(p=>p?state.detPts-p.det:null)});
+    const S=L.map(x=>({...x,m:Math.max(Math.abs(x.v[1]||0),Math.abs(x.v[0]||0)*1.5,Math.abs(x.v[2]||0)*.5)})).filter(x=>x.m>=.5).sort((a,b)=>b.m-a.m).slice(0,5), rest=pts.map((p,j)=>p?L.filter(x=>!S.some(y=>y.n===x.n)).reduce((a,x)=>a+(x.v[j]||0),0):null);
+    if(rest.some(v=>v!=null&&Math.abs(v)>=.05)) S.push({n:"Остальное",v:rest});
     if(S.length) h+=`<table class="kv c3" style="margin-top:12px"><tr><th>Что сдвинуло балл</th><th></th><th></th><th></th></tr>${S.map(x=>`<tr><td>${esc(x.n)}</td>${x.v.map(v=>v==null?'<td class="soft">—</td>':Math.abs(v)<.05?'<td class="soft">0</td>':cell(v,1)).join("")}</tr>`).join("")}</table>`; }
   el.innerHTML=h;
 }
@@ -3993,7 +4004,7 @@ function renderBars(BD,o){
   const up=S[0]&&S[0].p>0?S[0]:null, dn=S.length&&S[S.length-1].p<0?S[S.length-1]:null;
   $("whyTitle").textContent=o.override?"Балл сейчас не решает":o.noData?"Данных мало для вывода":(up?"Опора — "+lcf(up.n):"Опоры нет")+(dn?", груз — "+lcf(dn.n):"");
   el.innerHTML=`<div class="bars" style="--z:${z}%">${S.map(x=>`<span class="t" title="${esc(x.t)}">${esc(x.n)}</span><span class="b"><i class="${x.p<0?"n":""}" style="left:${Math.min(z,X(x.p))}%;width:${Math.abs(X(x.p)-z)}%"></i>${x.w!=null?`<u style="left:${X(x.w)}%"></u>`:""}</span><span class="v">${sg(x.p,1)}</span>`).join("")}`
-    +`<span class="z">Сумма — ${sg(BD.total,1)}${Math.abs(BD.total)>100?" (шкала ±100)":""}. Ещё ${zero} стоят на нуле.${was?' <i class="key"></i>— неделю назад.':""}${mis.length?" Нет данных: "+esc(mis.map(i=>(VW[i.id]||[i.name])[0]).join(", "))+".":""}</span></div>`;
+    +`<span class="z">Сумма — ${sg(BD.total,1)} на шкале от −100 до +100. Ещё ${zero} на нуле.${was?' <i class="key"></i>— неделю назад.':""}${mis.length?" Нет данных: "+esc(mis.map(i=>(VW[i.id]||[i.name])[0]).join(", "))+".":""}</span></div>`;
 }
 
 /* ---------- 4. что рядом: сценарии и ближайшие пороги ---------- */
@@ -4002,7 +4013,7 @@ function renderSwitch(edges,scen){
   const el=$("vSwitch"); if(!el) return; if(!edges.length&&!scen){ el.innerHTML='<span class="q">Что изменило бы долю</span><h3>'+((state.decision||{}).override?"Снимется выключатель — доля вернётся по ступени":"Нет данных для расчёта")+"</h3>"; return; }
   const open=!!el.querySelector("details[open]"), c=(state.pre||{}).score??0; let h='<span class="q">Что изменило бы долю</span>';
   if(scen){ const cum=scen.filter((s,k)=>!SCENARIOS[k].alone), n=cum.findIndex(s=>s.pct<100)+1, lo=Math.min(-30,...scen.map(s=>s.score))-2, hi=Math.max(24,c)+3, X=v=>(v-lo)/(hi-lo)*100, tr=-13;
-    h+=`<h3>${n===1?"Долю снизит уже паника на рынке":n?"До 50% — "+NUMW[n]+" подряд":"Даже четыре удара не снизят"}</h3><div class="steps" style="--t:${X(tr)}%"><span class="hd"></span><span class="hd"></span><span class="hd v">балл</span><span class="hd v">доля</span>`
+    h+=`<h3>${n===1?"Долю снизит уже паника на рынке":n?"До 50% — "+NUMW[n]+" сразу"+(scen.some((s,k)=>SCENARIOS[k].alone&&s.pct<100)?" или рецессия":""):"Даже четыре удара не снизят"}</h3><div class="steps" style="--t:${X(tr)}%"><span class="hd"></span><span class="hd">ниже −13</span><span class="hd v">балл</span><span class="hd v">доля</span>`
       +[{n:"Сейчас",score:c,pct:100},...scen.map((s,k)=>({...s,n:SCEN_N[k]||s.n,alone:SCENARIOS[k].alone}))].map(s=>`<span class="t${s.alone?" sep":""}"${s.t?` title="${esc(s.t)}"`:""}>${esc(s.n)}</span><span class="k${s.alone?" sep":""}"><i class="${s.pct<100?"n":""}" style="left:${X(s.score)}%"></i></span><span class="v${s.alone?" sep":""}">${sg(s.score)}</span><span class="v p${s.alone?" sep":""} ${s.pct<100?"warn":""}">${s.pct}%</span>`).join("")+"</div>"; }
   const line=r=>`<tr><td>${esc(VEDGE[r.id]||(VW[r.id]||[r.n])[0])}</td><td>${edgeNow(r)} → <b>${edgeNum(r.e,r.at,r.e.d)}</b></td><td class="${r.ds>0?"pos":"neg"}">${sg(r.ds,1)}</td></tr>`, k=scen?4:9, rest=edges.slice(k);
   h+=`<h3${scen?' class="second"':""}>Ближайшие пороги</h3><table class="kv near"><tr><th></th><th>сейчас → порог</th><th>балл</th></tr>${edges.slice(0,k).map(line).join("")}</table>`
@@ -4305,7 +4316,7 @@ function compute(){
   $("vLead").textContent=typoMinus(state.tiles.lead);
   $("vCoin").textContent=typoMinus(state.tiles.coin);
   $("vTail").textContent= tailP==null?"—":Math.round(tailP*100)+"%";
-  $("vTailHist").textContent= tailP==null?"в среднем 17%":"при балле "+band[2]+(state.panicPts?" (без поправки паники)":"")+" бывало "+band[1]+"%, в среднем 17%";
+  $("vTailHist").textContent= tailP==null?"":"по истории при таком балле"+(state.panicPts?" (без поправки паники)":"")+" — "+band[1]+"%";
   const ob=$("overrideBanner");
   if(override){ob.hidden=false;ob.textContent="Аварийный выключатель: совпали жёсткие сигналы «проверки кэшем» — защита независимо от суммы баллов.";}
   else ob.hidden=true;
@@ -4391,7 +4402,7 @@ function compute(){
     +(watch.length?'<p class="watch"><b>Повышенное внимание</b> (на долю не влияет, смотрите дважды в день): '+watch.join(" · ")+'.</p>':"")
     +(coverage<1&&!noData?'<p class="watch">Данные неполные: '+got+' из '+total+' показателей — вывод чуть менее надёжен.</p>':"");
 
-  { const w=$("vWatch"), L=watch.map(x=>x.charAt(0).toUpperCase()+x.slice(1)); if(coverage<1&&!noData) L.push("Данные неполные: "+got+" из "+total+" показателей");
+  { const w=$("vWatch"), L=watch.map(x=>x.replace(/^отступление в стройке ИИ вне корзины: (.*)$/,(m,a)=>"от стройки ИИ отступает "+a.replace(/, заголовков \d+/g,"")+", компания вне корзины капекса")).map(x=>x.charAt(0).toUpperCase()+x.slice(1)); if(coverage<1&&!noData) L.push("Данные неполные: "+got+" из "+total+" показателей");
     w.hidden=!L.length; w.innerHTML=L.length?'<svg width="14" height="13" aria-hidden="true"><path d="M7 0 14 13H0Z" fill="var(--z50)"/></svg><b>Обратить внимание</b><span>'+L.join(" · ")+'. <span class="soft">На долю не влияет.</span></span>':""; }
 
   /* v5.2: полосы блоков вместо списка «что тянет» — балл каждого блока на общей шкале и пункты в общий балл;
@@ -4438,11 +4449,11 @@ function compute(){
   /* ── доля акций: исполненная ступень, одна на все устройства ── */
   {
     const el=$("actionStrip"), sinceTxt=since?dYear(new Date(since+"T00:00:00Z")):"—";
-    el.innerHTML='<span class="as-pct">'+(noData&&seeded?"—":((ownLim||insLift)?effPct:PCT[cur])+"%")+'</span>'
-      +'<span class="as-cap" title="стратегическая норма — ваша плановая доля акций; панель говорит, какую её часть держать">доля акций от вашей нормы<em> · с '+sinceTxt+(source==="local"?", по памяти этого устройства":"")+'</em></span>'
+    el.innerHTML='<span class="as-eye">Доля акций</span><span class="as-pct">'+(noData&&seeded?"—":((ownLim||insLift)?effPct:PCT[cur])+"%")+'</span>'
+      +'<span class="as-cap" title="стратегическая норма — ваша плановая доля акций; панель говорит, какую её часть держать">от вашей нормы<em> · с '+sinceTxt+(source==="local"?", по памяти этого устройства":"")+'</em></span>'
       +(ownLim?'<div class="as-own">'+ownerLineHTML(own,PCT[cur],ownDelta)+'</div>':"")
       +(insLift?'<div class="as-own">'+insiderLineHTML(ins,PCT[cur],insDelta,ownLim)+'</div>':"")
-      +'<div class="as-act">'+(ownLim||insLift?"По модели: ":"")+act+'</div>';
+      +'<div class="as-act'+(cur===2&&pend==null&&!noData&&!override&&!(lastMove&&lastMove.d===dataAsOf)?" calm":"")+'">'+(ownLim||insLift?"По модели: ":"")+act+'</div>';
   }
 
   state.decision={v:5,settled:state.settled===true,noData,dataAsOf,composite:+score.toFixed(2),lead:+leadScore.toFixed(2),coin:+coinScore.toFixed(2),
@@ -4498,7 +4509,7 @@ function compute(){
 
 /* всё, что рисуется после решения: порядок блоков первого экрана и раздела риска */
 function paintView(BD){
-  const d=state.decision; paintPoints(BD); paintHeroTitle(); drawHero(); renderNow(); renderChange(BD); renderRisk(); renderMap(); if(state.data.econ) paintEcon();
+  const d=state.decision; paintPoints(BD); paintHeroTitle(); drawHero(); renderNow(); renderLead(); renderChange(BD); renderRisk(); renderMap(); if(state.data.econ) paintEcon();
   $("sbText").textContent=(d.owner&&d.owner.limiting?d.owner.eff:d.insider&&d.insider.lifting?d.insider.final:d.pct)+"% акций · "+d.regimeWord.toLowerCase()+" · балл "+sg(d.composite);
 }
 /* расчётная история с 2000 года и баллы карточек по сессиям до появления их в дневнике — готовым файлом, раз за вкладку */
@@ -4576,7 +4587,7 @@ async function loadAll(){
   await autoHeal();
   state.settled=true; compute();  /* v4.13.2: финальный compute цикла — единственный, где машина ступеней пишет память */
   { const u=$("updated"), g=SNAP&&SNAP.generated_at?new Date(SNAP.generated_at):null, age=g?Math.round((Date.now()-g)/60000):0; u.title=state.snapInfo||""; u.classList.toggle("old",age>90||!g&&!!CONFIG.SNAPSHOT_URL);
-    u.textContent= !g?(state.snapInfo?"снимок недоступен":"обновлено "+new Date().toLocaleTimeString("ru-RU")):age>90?"снимок устарел: "+(age<2880?Math.round(age/60)+" ч":Math.round(age/1440)+" дн."):"данные за "+dShort(isoD(dataAsOfNow()))+", снимок "+g.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}); }
+    u.textContent= !g?(state.snapInfo?"снимок недоступен":"обновлено "+new Date().toLocaleTimeString("ru-RU")):age>90?"снимок устарел: "+(age<2880?Math.round(age/60)+" ч":Math.round(age/1440)+" дн."):"данные за "+dShort(isoD(dataAsOfNow())); if(g&&age<=90) u.insertAdjacentHTML("beforeend",'<span class="lg">, снимок '+g.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+"</span>"); }
   btn.disabled=false;btn.textContent="Обновить";
   setTimeout(()=>{$("pbar").style.width="0";},800);
   countLeft=900;loading=false;
