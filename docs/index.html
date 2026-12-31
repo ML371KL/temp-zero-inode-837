@@ -244,6 +244,7 @@
     .idx-card{grid-template-columns:minmax(0,1fr);gap:12px}.det>summary{grid-template-columns:minmax(0,1fr) 52px 84px;gap:0 14px}.hh-tab .hh-dt{display:none}.hh-dn{display:block;font-size:14.5px;color:var(--mut)}.eps .eps-cc{display:none}.eps-cn{display:block;font-size:14.5px;color:var(--mut)}.contrib th:nth-child(2),.contrib td:nth-child(2){display:none}
     .cal{gap:0 2px}.cal .l,.cal .pair i::before{font-size:12px}.cal .l{font-size:clamp(9px,2.75vw,12px);letter-spacing:-.02em}.block-head .bw{order:4;flex-basis:100%}.kv td,.plain td,.idx-tab td{font-size:15.5px}.plain td+td,.plain th{padding-left:9px}#ladderRows tr:not(:last-child) td:first-child{white-space:nowrap}
   }
+  @media(max-width:410px){.updated.old{white-space:normal;max-width:112px;line-height:1.2;font-size:13.5px;text-align:right}}
   @media(max-width:380px){.station b{display:block;white-space:normal;width:84px;line-height:1.2;font-size:15px}.updated{white-space:normal;max-width:112px;line-height:1.2;font-size:13.5px;text-align:right}.plain td,.plain th{font-size:14px;letter-spacing:-.01em}}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   @media print{.top,.seg,.foot .panel{display:none}}
@@ -3952,7 +3953,7 @@ function paintHeroTitle(){
   const b=d.override?"аварийный выключатель: доля 0% при любом балле":d.noData?"сегодня данных недостаточно":d.frozen?"возврат доли на паузе: "+d.freezeBy.join(", "):"";
   const own=d.owner&&d.owner.limiting||d.insider&&d.insider.lifting, low=heroMode==="q"?[]:heroRows().filter(p=>p.r!=null&&p.r<2);
   el.textContent="Общий балл и S&P 500"+(b?" · "+b:d.pct==null?"":!diaryRows().length?" · дневник не загрузился, прошлое — расчёт по истории":". "+(d.rung===2?"Синий":"Бордовый")+" участок балла — с тех пор, как доля "+(own?"по модели ":"")+d.pct+"%")
-    +(low.length?". Серые полосы — доля "+(low.some(p=>p.r===1)?"50%"+(low.some(p=>p.r===0)?", тёмные — 0%":""):"0%"):"");
+    +(low.length?". Серые полосы — доля "+(low.some(p=>p.r===1)?"50%"+(low.some(p=>p.r===0)?", плотные — 0%":""):"0%"):"");
 }
 
 /* ---------- 1. экономика и рынок ---------- */
